@@ -1,8 +1,10 @@
 # Zmiany
 
-## Nieopublikowane
+## 0.1.0 (29.11.2026)
 
-Pierwsza wersja przygotowana do publikacji.
+Pierwsza wersja publiczna.
+
+- Pakiet RPM w COPR (`m-wilkowski/cyrber-sweep`) dla Fedory 44, 45 i Rawhide, z kodem w `/usr/lib/cyrber-sweep`.
 
 - Instalacja do `/usr/local` przez `install.sh`; root odmawia pracy z kodem, który może zmienić ktoś inny niż root.
 - Jako root Sweep wykonuje tylko `--stan`.
