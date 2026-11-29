@@ -1,6 +1,6 @@
 # Zmiany
 
-## Nieopublikowane
+## 0.1.2 (29.11.2026)
 
 - Po aktualizacji jądra, do restartu, Sweep nie zgłasza czekającej poprawki bezpieczeństwa dla jądra starszego niż zainstalowane.
 - Sweep nie proponuje wyłączenia repozytorium `fedora` po pełnej aktualizacji Fedory Workstation, gdy żaden zainstalowany pakiet nie pochodzi już z niego.
