@@ -16,13 +16,24 @@ Interfejs mówi po angielsku albo po polsku, a język wybierasz tak, jak opisuje
 
 ## Instalacja
 
+Pakiet z repozytorium COPR dla Fedory 44, 45 i Rawhide:
+
+```
+sudo dnf copr enable m-wilkowski/cyrber-sweep
+sudo dnf install cyrber-sweep
+```
+
+Pakiet instaluje kod do `/usr/lib/cyrber-sweep` z właścicielem root i polecenie `/usr/bin/sweep`, a kolejne wersje przychodzą razem z aktualizacjami systemu.
+
+Z repozytorium git:
+
 ```
 git clone https://github.com/m-wilkowski/cyrber-sweep.git
 cd cyrber-sweep
 sudo ./install.sh
 ```
 
-Instalator kopiuje kod do `/usr/local/lib/cyrber-sweep` z właścicielem root i zakłada polecenie `/usr/local/bin/sweep`. Jeśli w `PATH` przed `/usr/local/bin` stoi inny `sweep` (np. w `~/.local/bin`), usuń go.
+Instalator kopiuje kod do `/usr/local/lib/cyrber-sweep` z właścicielem root i zakłada polecenie `/usr/local/bin/sweep`. Wybierz jedną z dwóch dróg, bo `/usr/local/bin` stoi w `PATH` przed `/usr/bin` i zasłania `sweep` z pakietu. Jeśli w `PATH` wcześniej stoi inny `sweep` (np. w `~/.local/bin`), usuń go.
 
 ## Użycie
 
@@ -111,9 +122,9 @@ Tekst źródłowy stoi w kodzie po angielsku, a tłumaczenie w `komunikaty/JĘZY
 
 ## Aktualizacja i odinstalowanie
 
-Nową wersję instalujesz tak samo jak pierwszą: `git pull` w katalogu repozytorium, a potem `sudo ./install.sh`.
+Pakiet z COPR aktualizuje `sudo dnf upgrade` albo krok 1 samego Sweepa, a odinstalowuje `sudo dnf remove cyrber-sweep`.
 
-Odinstalowanie:
+Instalację z gita aktualizujesz tak samo jak pierwszą: `git pull` w katalogu repozytorium, a potem `sudo ./install.sh`. Odinstalowanie:
 
 ```
 sudo rm -r /usr/local/lib/cyrber-sweep /usr/local/bin/sweep /usr/local/share/locale/*/LC_MESSAGES/cyrber-sweep.mo

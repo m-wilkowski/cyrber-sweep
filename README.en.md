@@ -16,13 +16,24 @@ The interface speaks English or Polish; see [Language](#language) for how Sweep 
 
 ## Install
 
+Package from the COPR repository for Fedora 44, 45 and Rawhide:
+
+```
+sudo dnf copr enable m-wilkowski/cyrber-sweep
+sudo dnf install cyrber-sweep
+```
+
+The package installs the code to `/usr/lib/cyrber-sweep`, owned by root, and the command `/usr/bin/sweep`, and new versions arrive with system updates.
+
+From the git repository:
+
 ```
 git clone https://github.com/m-wilkowski/cyrber-sweep.git
 cd cyrber-sweep
 sudo ./install.sh
 ```
 
-The installer copies the code to `/usr/local/lib/cyrber-sweep`, owned by root, and creates `/usr/local/bin/sweep`. If another `sweep` comes earlier in your `PATH` (for example in `~/.local/bin`), remove it.
+The installer copies the code to `/usr/local/lib/cyrber-sweep`, owned by root, and creates `/usr/local/bin/sweep`. Pick one of the two ways, because `/usr/local/bin` comes before `/usr/bin` in `PATH` and hides the packaged `sweep`. If another `sweep` comes earlier in your `PATH` (for example in `~/.local/bin`), remove it.
 
 ## Usage
 
@@ -111,9 +122,9 @@ The source text in the code is English, translations live in `komunikaty/LANG.po
 
 ## Update and uninstall
 
-Install a new version the same way as the first one: `git pull` in the repository, then `sudo ./install.sh`.
+`sudo dnf upgrade` or step 1 of Sweep itself updates the COPR package, and `sudo dnf remove cyrber-sweep` uninstalls it.
 
-Uninstall:
+Update a git install the same way as the first install: `git pull` in the repository, then `sudo ./install.sh`. Uninstall:
 
 ```
 sudo rm -r /usr/local/lib/cyrber-sweep /usr/local/bin/sweep /usr/local/share/locale/*/LC_MESSAGES/cyrber-sweep.mo
