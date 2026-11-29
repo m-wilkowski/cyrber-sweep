@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.1
+Version:        0.1.2
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -39,6 +39,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_prefix}/lib/%{name}/
 
 %changelog
+* Sun Nov 29 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.2-1
+- No suggestion to disable the fedora repository after a full update
+- No waiting security fix for a kernel older than the installed one
+
 * Sun Nov 29 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.1-1
 - No suggestion to disable the updates repository on a fresh system
 
