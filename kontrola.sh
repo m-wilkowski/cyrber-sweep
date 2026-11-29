@@ -299,6 +299,17 @@ kontrola_selinux() {
     fi
 }
 
+# poprawka_zainstalowana NAZWA-WERSJA-WYDANIE.ARCH: zainstalowana jest ta wersja pakietu albo nowsza.
+poprawka_zainstalowana() {
+    local nazwa=${1%-*-*} wersja zainstalowane w
+    wersja=${1#"$nazwa"-}; wersja=${wersja%.*}
+    zainstalowane=$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$nazwa") || return 1
+    while read -r w; do
+        [ "$(rpm -E "%{lua: print(rpm.vercmp('$w', '$wersja'))}")" -ge 0 ] && return 0
+    done <<<"$zainstalowane"
+    return 1
+}
+
 kontrola_zapory() {
     echo "-- $(t 'Firewall and security fixes:')"
     if [ "$(firewall-cmd --state 2>/dev/null)" = running ]; then
@@ -317,8 +328,9 @@ kontrola_zapory() {
     lista=$(awk 'NR > 1 && NF >= 3 {print $1, $4}' <<<"$lista")
     # dnf5 porównuje pakiety instalowane równolegle (jądro) z działającą wersją. 27 i 28.10.2026
     # po instalacji jądra wychodziło „czeka 6 poprawek” (6 podpakietów kernel) aż do restartu.
-    jadro=$(while read -r id pakiet; do rpm -q "$pakiet" >/dev/null 2>&1 && echo "$id"; done <<<"$lista" | sort -u | grep -c .)
-    poprawki=$(while read -r id pakiet; do rpm -q "$pakiet" >/dev/null 2>&1 || echo "$id"; done <<<"$lista" | sort -u | grep -c .)
+    # Zgłasza też jądra pominięte przy aktualizacji (7.3.3 przy zainstalowanym 7.3.6, 29.11.2026).
+    jadro=$(while read -r id pakiet; do poprawka_zainstalowana "$pakiet" && echo "$id"; done <<<"$lista" | sort -u | grep -c .)
+    poprawki=$(while read -r id pakiet; do poprawka_zainstalowana "$pakiet" || echo "$id"; done <<<"$lista" | sort -u | grep -c .)
     if [ "$poprawki" -gt 0 ]; then
         echo "   $ZN_UWAGA $(tn "$poprawki" '%d security fix waiting (list: dnf updateinfo list --security)' '%d security fixes waiting (list: dnf updateinfo list --security)' "$poprawki")"
         # 17.11.2026 ta UWAGA stała tylko w kroku 4, a podsumowanie miało same ✓.

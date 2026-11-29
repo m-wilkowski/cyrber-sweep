@@ -103,4 +103,15 @@ nowy; out=$(uruchom 'dnf() { case "$*" in *repoquery*) printf "%s\n" "bash anaco
     raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
 grep -qx 'PUSTE: rpmfusion-free' <<<"$out" && ok "13b fedora po aktualizacji nie jest pustym repozytorium" || zle "13b: $out"
 
+# 14. Po aktualizacji jądra przed restartem dnf zgłasza poprawki dla każdego jądra nowszego niż działające,
+#     także pominiętego 7.3.3, gdy zainstalowane jest już 7.3.6. To nie czekająca poprawka, tylko restart.
+#     Poprawka dla starszej niż zainstalowana wersji openssl nadal czeka.
+jadra='firewall-cmd() { [ "$1" = --state ] && echo running; }
+    rpm() { case "$*" in "-q --qf %{VERSION}-%{RELEASE}\n kernel"*) printf "%s\n" 7.2.11-300.fc45 7.3.6-300.fc45 ;;
+        "-q --qf %{VERSION}-%{RELEASE}\n openssl") echo 3.5.1-1.fc45 ;; -E*) command rpm "$@" ;; *) return 1 ;; esac; }'
+nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-1 security Moderate kernel-7.3.3-300.fc45.x86_64 2026-11-10" "FEDORA-1 security Moderate kernel-core-7.3.3-300.fc45.x86_64 2026-11-10"; }; kontrola_zapory')
+grep -q 'jądro zadziała po restarcie' <<<"$out" && ! w_pods 'Poprawki' && ok "14a starsze jądro przy nowszym zainstalowanym to restart" || zle "14a: $out"
+nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-2 security Important openssl-3.5.2-1.fc45.x86_64 2026-11-20"; }; kontrola_zapory')
+w_pods '^uwaga\tPoprawki' && ok "14b poprawka nowsza niż zainstalowana czeka" || zle "14b: $out"
+
 rm -rf "$S"/t.*; exit $wynik
