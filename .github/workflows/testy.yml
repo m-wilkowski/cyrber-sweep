@@ -31,3 +31,34 @@ jobs:
           cp -r . /home/tester/repo
           chown -R tester: /home/tester/repo
           runuser -u tester -- bash /home/tester/repo/testy/wszystkie.sh
+
+  pakiet:
+    runs-on: ubuntu-latest
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Pakiety
+        run: dnf -y install git rpm-build rpmlint gettext
+      - uses: actions/checkout@v4
+      - name: Budowa RPM
+        # Źródło z bieżącego drzewa zamiast archiwum tagu z GitHuba, pod nazwą z Source0.
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          wersja=$(rpmspec -q --srpm --qf '%{version}' cyrber-sweep.spec)
+          mkdir -p ~/rpmbuild/SOURCES
+          git archive --prefix="cyrber-sweep-$wersja/" -o ~/rpmbuild/SOURCES/"cyrber-sweep-$wersja.tar.gz" HEAD
+          rpmbuild -ba cyrber-sweep.spec
+      - name: Rpmlint
+        run: rpmlint cyrber-sweep.spec ~/rpmbuild/RPMS/noarch/*.rpm ~/rpmbuild/SRPMS/*.rpm
+      - name: Instalacja i uruchomienie
+        # Pod rootem sweep sprawdza właściciela i prawa plików z pakietu, zanim wypisze pomoc.
+        run: |
+          dnf -y install ~/rpmbuild/RPMS/noarch/*.rpm
+          rpm -V cyrber-sweep
+          sweep --help >/dev/null
+          useradd -m tester
+          runuser -u tester -- sweep --help >/dev/null
+          runuser -u tester -- sweep --config

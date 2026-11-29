@@ -1,0 +1,43 @@
+Name:           cyrber-sweep
+Version:        0.1.0
+Release:        1%{?dist}
+Summary:        Fedora Workstation maintenance in one command
+
+License:        Apache-2.0
+URL:            https://github.com/m-wilkowski/cyrber-sweep
+Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
+
+BuildArch:      noarch
+BuildRequires:  gettext
+
+Requires:       bash
+Requires:       coreutils
+Requires:       findutils
+Requires:       util-linux
+Requires:       polkit
+Requires:       /usr/bin/gettext
+
+%description
+Sweep updates the system and user tools, cleans caches and leftovers of
+removed programs, checks security, health, backups and the network, lists
+unused programs and suggests improvements, then prints a summary. Programs
+it needs only for single checks are optional: Sweep reports what is missing.
+
+%prep
+%autosetup
+
+%build
+
+%install
+PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
+%find_lang %{name}
+
+%files -f %{name}.lang
+%license LICENSE
+%doc README.md README.en.md CHANGELOG.md
+%{_bindir}/sweep
+%{_prefix}/lib/%{name}/
+
+%changelog
+* Sun Nov 29 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.0-1
+- First package
