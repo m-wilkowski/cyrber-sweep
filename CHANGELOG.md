@@ -1,5 +1,9 @@
 # Zmiany
 
+## Nieopublikowane
+
+- Sweep nie proponuje wyłączenia repozytorium `fedora` po pełnej aktualizacji Fedory Workstation, gdy żaden zainstalowany pakiet nie pochodzi już z niego.
+
 ## 0.1.1 (29.11.2026)
 
 - Na świeżej Fedorze, przed pierwszą aktualizacją, Sweep nie proponuje już wyłączenia repozytorium `updates`, z którego przychodzą poprawki systemu.

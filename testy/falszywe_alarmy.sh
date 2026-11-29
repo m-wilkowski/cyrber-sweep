@@ -96,5 +96,11 @@ grep -q 'UWAGA: pobieranie' <<<"$out" && ok "12b drugi wolny pomiar z rzędu daj
 nowy; out=$(uruchom 'dnf() { case "$*" in *repoquery*) echo "bash fedora" ;; *repolist*) printf "%s\n" "repo id  repo name" "fedora  Fedora" "updates  Fedora - Updates" "rpmfusion-free  RPM Fusion" ;; esac; }
     raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
 grep -qx 'PUSTE: rpmfusion-free' <<<"$out" && ok "13 updates z Fedory nie jest pustym repozytorium" || zle "13: $out"
+# 13b. Po pełnej aktualizacji Workstation pakiety pochodzą z updates, a zainstalowane przez instalator
+#      z anaconda, więc z repozytorium fedora nie pochodzi żaden; jego wyłączenie odcięłoby pakiety
+#      niezmienione od wydania.
+nowy; out=$(uruchom 'dnf() { case "$*" in *repoquery*) printf "%s\n" "bash anaconda" "glibc updates" ;; *repolist*) printf "%s\n" "repo id  repo name" "fedora  Fedora" "updates  Fedora - Updates" "rpmfusion-free  RPM Fusion" ;; esac; }
+    raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
+grep -qx 'PUSTE: rpmfusion-free' <<<"$out" && ok "13b fedora po aktualizacji nie jest pustym repozytorium" || zle "13b: $out"
 
 rm -rf "$S"/t.*; exit $wynik
