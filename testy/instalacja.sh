@@ -31,6 +31,17 @@ out=$(env -u TEXTDOMAINDIR JEZYK=pl bash -c '. "$1/wspolne.sh"; echo "$ZN_UWAGA"
 [ -f "$P/share/locale/pl/LC_MESSAGES/cyrber-sweep.mo" ] && [ "$out" = "UWAGA:" ] &&
     ok "I1c tłumaczenia zainstalowane i znalezione" || zle "I1c: $out"
 
+# I1e. Budowa pakietu: zwykły użytkownik instaluje do DESTDIR z PREFIX=/usr, pliki dostają te same
+#      uprawnienia co w I1, a dowiązanie wskazuje ścieżkę docelową bez DESTDIR.
+D="$S/destdir"
+bledy_pakietu=$(env PREFIX=/usr DESTDIR="$D" bash "$L/install.sh" 2>&1 >/dev/null); kod=$?
+lib="$D/usr/lib/cyrber-sweep"
+[ $kod -eq 0 ] && [ -z "$bledy_pakietu" ] && [ "$(stat -c %a "$lib")" = 755 ] && [ "$(stat -c %a "$lib/sweep")" = 755 ] &&
+    [ "$(stat -c %a "$lib/wspolne.sh")" = 644 ] && [ ! -e "$lib/install.sh" ] &&
+    [ "$(readlink "$D/usr/bin/sweep")" = /usr/lib/cyrber-sweep/sweep ] &&
+    [ -f "$D/usr/share/locale/pl/LC_MESSAGES/cyrber-sweep.mo" ] &&
+    ok "I1e install.sh z DESTDIR bez roota" || zle "I1e ($kod): $bledy_pakietu $(ls -lR "$D" 2>&1 | head -20)"
+
 # I2. Kod w katalogu użytkownika (prawdziwy stat): root odmawia, zanim wczyta moduły.
 mkdir "$S/tylko-id"; cp "$S/atrapy/id" "$S/tylko-id/"
 out=$(env -u XDG_STATE_HOME -u PKEXEC_UID HOME="$S/dom" PATH="$S/tylko-id:$PATH" bash "$S/kod/sweep" --kwarantanna 2>&1 </dev/null); kod=$?

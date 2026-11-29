@@ -32,7 +32,7 @@ if [ "$(id -u)" -eq 0 ]; then
     done
     if [ ${#obce[@]} -gt 0 ]; then
         echo "sweep: root refuses to run code that others than root can replace: ${obce[*]}" >&2
-        echo "Install Sweep with: sudo ./install.sh" >&2
+        echo "Install Sweep from the package (sudo dnf install cyrber-sweep) or with: sudo ./install.sh" >&2
         exit 1
     fi
 fi
@@ -55,7 +55,8 @@ pomoc() {
 Steps: 1 system, 2 tools (once a day), 3 cleanup with hygiene (old versions and leftovers
 unused for 90 days go to quarantine for 30 days), 4 checks (security and backups, health,
 dependencies, network, manual updates), 5 unused, 6 suggestions; a summary at the end.
-Steps 5 and 6 only report. Modules: the script directory (after install.sh /usr/local/lib/cyrber-sweep/).
+Steps 5 and 6 only report. Modules: the script directory
+(/usr/lib/cyrber-sweep/ from the package, /usr/local/lib/cyrber-sweep/ after install.sh).
 Logs: ~/.local/state/cyrber-sweep/ (30 days, at least the last 20), also siec.csv and uzycie.tsv.'
     echo
 }
