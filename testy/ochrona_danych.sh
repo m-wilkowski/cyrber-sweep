@@ -1,0 +1,66 @@
+#!/bin/bash
+# Testy punktów 1-5 przeglądu sweep. Każdy przypadek w osobnym bash, w sztucznym HOME tam,
+# gdzie kod coś przenosi lub kasuje.
+L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
+. "$L/testy/jezyk.sh"
+# Konfiguracja i wtyczki z prawdziwego ~ nie mogą trafić do testów.
+export XDG_CONFIG_HOME="$S/config"
+zaladuj='unset GITHUB_TOKEN; export LOG=$T/log; set -u; for m in '"$L"'/*.sh; do . "$m"; done; sudo() { :; }'
+ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
+nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
+
+# 1. Pobranie klucza przez https pada: żaden klucz nie może trafić do usunięcia.
+nowy; out=$(bash -c "$zaladuj; curl() { return 7; }; STARE_KLUCZE=(); raport_kluczy_i_repo >/dev/null 2>&1; echo \${#STARE_KLUCZE[@]}")
+[ "$out" = 0 ] && ok "1 klucze: awaria https nie usuwa kluczy" || zle "1 klucze: do usunięcia $out kluczy przy awarii https"
+
+# 2. Stary cache idzie do kwarantanny, a cache z WYJATKI_HIGIENY (stan innych projektów) zostaje.
+nowy; mkdir -p "$T/home/.cache/stary" "$T/home/.cache/projekt-a" "$T/home/.cache/projekt-b"
+touch -d '120 days ago' "$T"/home/.cache/*/ "$T/home/.cache"/*
+out=$(HOME=$T/home KWARANTANNA=$T/kw bash -c "$zaladuj; WYJATKI_HIGIENY=(projekt-a 'projekt-*'); czysc_pozostalosci" 2>&1)
+[ -n "$(find "$T/kw" -path '*.cache/stary' 2>/dev/null)" ] && ok "2a cache: stary w kwarantannie" || zle "2a cache: stary nie trafił do kwarantanny"
+[ -d "$T/home/.cache/projekt-a" ] && [ -d "$T/home/.cache/projekt-b" ] && ok "2b cache: wyjątki zostały" || zle "2b cache: zniknął cache z WYJATKI_HIGIENY"
+
+# 3. flatpak list pada: ~/.var/app nie trafia do kwarantanny.
+nowy; mkdir -p "$T/home/.var/app/org.example.App"; touch -d '120 days ago' "$T/home/.var/app/org.example.App"
+out=$(HOME=$T/home KWARANTANNA=$T/kw bash -c "$zaladuj; flatpak() { return 1; }; czysc_pozostalosci" 2>&1)
+[ -d "$T/home/.var/app/org.example.App" ] && ok "3 flatpak: awaria listy nie rusza danych" || zle "3 flatpak: dane trafiły do kwarantanny przy awarii flatpak list"
+
+# 4. Worktree z odłączonym HEAD i commitami na remote.
+nowy; git init -q --bare "$T/remote.git"; git clone -q "$T/remote.git" "$T/repo" 2>/dev/null
+git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+printf 'notatki.md\nnode_modules/\n' >"$T/repo/.gitignore"; git -C "$T/repo" add .gitignore
+git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q -m ign; git -C "$T/repo" push -q origin HEAD 2>/dev/null
+git -C "$T/repo" worktree add -q --detach "$T/wt" HEAD 2>/dev/null
+stan() { bash -c "$zaladuj; stan_worktree '$T/wt'; echo \$WT_STAN"; }
+[ "$(stan)" != zbedny ] && ok "4a worktree: świeży odłączony HEAD zostaje" || zle "4a worktree: świeży odłączony HEAD uznany za zbędny"
+touch -d '3 days ago' "$(git -C "$T/wt" rev-parse --path-format=absolute --git-path HEAD)"
+[ "$(stan)" = zbedny ] && ok "4b worktree: stary pusty odłączony HEAD zbędny" || zle "4b worktree: stary pusty worktree nie jest zbędny"
+# 4b2. Pliki innego właściciela (np. __pycache__ roota z kontenera): worktree remove skasowałby .git
+#      i padł na nich, zostawiając pół katalogu, którego sweep już nie widzi. Atrapa id udaje obcego.
+out=$(bash -c "$zaladuj; id() { if [ \"\$*\" = -u ]; then echo 99999; else command id \"\$@\"; fi; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+[ "${out%%|*}" = zmiany ] && ok "4b2 worktree: pliki obcego właściciela blokują usunięcie" || zle "4b2 worktree: $out"
+mkdir "$T/wt/node_modules"; touch "$T/wt/node_modules/x"
+[ "$(stan)" = zbedny ] && ok "4c worktree: node_modules nie blokuje" || zle "4c worktree: node_modules zablokował sprzątanie"
+echo plan >"$T/wt/notatki.md"
+[ "$(stan)" != zbedny ] && ok "4d worktree: ignorowana notatka chroni" || zle "4d worktree: ignorowana notatka zniknęłaby"
+rm "$T/wt/notatki.md"; echo zepsuty >"$(git -C "$T/wt" rev-parse --path-format=absolute --git-path index)"
+[ "$(stan)" != zbedny ] && ok "4e worktree: uszkodzony index nie daje zbędnego" || zle "4e worktree: uszkodzony index dał zbędny"
+
+# 4f. Własne katalogi skryptu (~/.config/cyrber-sweep, ~/.local/share/cyrber-sweep) to nie sieroty.
+nowy; mkdir -p "$T/home/.config/cyrber-sweep" "$T/home/.local/share/cyrber-sweep" "$T/home/.config/obcy-program"
+out=$(HOME=$T/home bash -c "$zaladuj; osierocone_katalogi")
+! grep -q cyrber-sweep <<<"$out" && grep -q obcy-program <<<"$out" && ok "4f własne katalogi nie są sierotami" || zle "4f własne katalogi uznane za sieroty: $out"
+
+# 5. Token GitHuba nie trafia do procesów potomnych.
+nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
+[ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"
+
+# 6. Pusty katalog domowy (świeża Fedora, VM 29.11.2026): wzorzec bez dopasowania nie może wrócić
+#    jako ścieżka „~/.cache/*”, a brak ~/.bash_history to zero linii, nie błąd na ekranie. Atrapa
+#    flatpak i uv, bo prawdziwe zakładają swoje katalogi w ~/.cache.
+nowy; mkdir -p "$T/home/.cache" "$T/home/.config" "$T/home/.local/share" "$T/home/.var/app"
+out=$(HOME=$T/home bash -c "$zaladuj; flatpak() { :; }; uv() { :; }; czysc_pozostalosci; osierocone_katalogi; osierocone_flatpaki; regula_historii; echo BLEDY=\${#BLEDY[@]}" 2>&1)
+! grep -qE '\*|cannot stat|No such file' <<<"$out" && grep -q 'BLEDY=0' <<<"$out" && grep -q 'ma 0 linii' <<<"$out" &&
+    ok "6 pusty katalog domowy bez błędów" || zle "6 pusty katalog domowy: $out"
+
+rm -rf "$S"/t.*; exit $wynik

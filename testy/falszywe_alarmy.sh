@@ -1,0 +1,94 @@
+#!/bin/bash
+# Testy punktów 6-12 przeglądu sweep: atrapy poleceń systemowych, wynik z ekranu i podsumowania.
+L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
+. "$L/testy/jezyk.sh"
+# Konfiguracja i wtyczki z prawdziwego ~ nie mogą trafić do testów.
+export XDG_CONFIG_HOME="$S/config"
+ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
+nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
+uruchom() {  # uruchom KOD: moduły w czystym bash z plikami w $T, potem KOD
+    bash -c 'unset GITHUB_TOKEN; export LOG=$T/log PODSUMOWANIE=$T/pods KATALOG_LOGOW=$T HISTORIA_SIECI=$T/siec.csv
+        BEZ_PREDKOSCI=${BEZ_PREDKOSCI:-0}; set -u; for m in '"$L"'/*.sh; do . "$m"; done
+        blad() { echo "BLAD: $*"; }; '"$1" 2>&1
+}
+w_pods() { grep -qP "$1" "$T/pods" 2>/dev/null; }
+
+# 6. Uwagi z kroku 4 trafiają do podsumowania.
+nowy; uruchom 'systemctl() { [ "$1" = --failed ] && echo "foo.service loaded failed failed Foo"; }; systemctl_uz() { :; }; kontrola_uslug' >/dev/null
+w_pods '^uwaga\tZdrowie\t.*foo\.service' && ok "6a usługa z błędem w podsumowaniu" || zle "6a usługa z błędem tylko w kroku 4"
+nowy; uruchom 'getenforce() { echo Permissive; }; journalctl() { :; }; kontrola_selinux' >/dev/null
+w_pods '^uwaga\tBezpieczeństwo\t.*SELinux' && ok "6b SELinux w podsumowaniu" || zle "6b SELinux permissive tylko w kroku 4"
+nowy; uruchom 'lsblk() { echo "nvme0n1 disk"; }; sudo() { "$@"; }; btrfs() { :; }
+    smartctl() { [ "$1" = -H ] && echo "SMART overall-health self-assessment test result: FAILED!"; }; raport_dyskow' >/dev/null
+w_pods '^uwaga\tZdrowie\t.*SMART' && ok "6c SMART w podsumowaniu" || zle "6c SMART tylko w kroku 4"
+nowy; uruchom 'firewall-cmd() { echo "not running"; }; dnf() { echo nagłówek; }; kontrola_zapory' >/dev/null
+w_pods '^uwaga\tBezpieczeństwo\t.*firewalld' && ok "6d firewalld w podsumowaniu" || zle "6d firewalld tylko w kroku 4"
+nowy; mkdir -p "$T/home/.config/systemd/user"; touch "$T/home/.config/systemd/user/backup-restic.service"
+HOME=$T/home uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { return 1; }; kontrola_kopii' >/dev/null
+w_pods '^uwaga\tKopia' && ! w_pods '^ok\tKopia' && ok "6e wyłączony timer kopii w podsumowaniu" || zle "6e wyłączony timer, a podsumowanie ✓ Kopia"
+# 6f. Bez usługi backup-restic sprawdzenie kopii to informacja, a nie uwaga (inni nie muszą mieć tej usługi).
+nowy; mkdir -p "$T/home"; out=$(HOME=$T/home uruchom 'kontrola_kopii')
+w_pods '^info\tKopia' && ! w_pods '^uwaga\tKopia' && ! grep -q UWAGA <<<"$out" && ok "6f brak usługi kopii to informacja" || zle "6f brak usługi kopii to uwaga: $out"
+
+# 7. Błąd sieci w sprawdzaniu aktualizacji to błąd, a nie „aktualne”.
+nowy; out=$(uruchom 'flatpak() { [ "$1" = remote-ls ] && return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
+grep -q BLAD <<<"$out" && ok "7a flatpak: awaria remote-ls zgłoszona" || zle "7a flatpak: awaria remote-ls jako brak aktualizacji"
+nowy; mkdir -p "$T/npm/lib/node_modules"
+out=$(uruchom 'NPM_PREFIX=$T/npm; npm() { echo "{\"error\": {\"code\": \"ENOTFOUND\"}}"; return 1; }; aktualizuj_npm')
+grep -q BLAD <<<"$out" && ok "7b npm: awaria outdated zgłoszona" || zle "7b npm: awaria outdated jako aktualne"
+nowy; out=$(https_proxy=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 uruchom 'cargo() { echo "ripgrep v13.0.0:"; }; aktualizuj_cargo')
+grep -q BLAD <<<"$out" && ok "7c cargo: awaria crates.io zgłoszona" || zle "7c cargo: awaria crates.io jako aktualne"
+nowy; out=$(uruchom 'PIP_OGRANICZENIA=$T/ogr
+    python3() { case "$*" in "-m pip list"*) echo "requests==2.0" ;; *--dry-run*) echo "ERROR: ResolutionImpossible" >&2; return 1 ;; *) command python3 "$@" ;; esac; }
+    aktualizuj_pip_user')
+grep -q BLAD <<<"$out" && ok "7d pip: konflikt zależności zgłoszony" || zle "7d pip: konflikt zależności jako aktualne"
+
+# 8. Niepełny cache dnf: lista usług bez -C, a nie „Brak.”.
+nowy; out=$(uruchom 'sudo() { shift 2; "$@"; }
+    dnf() { case "$*" in *-C*) echo "Failed to load cache" ;; *"needs-restarting -r") echo "Reboot should not be necessary." ;; *"needs-restarting -s") echo "foo.service" ;; esac; }
+    kontrola_restartu')
+grep -q 'foo.service' <<<"$out" && ok "8 needs-restarting -s bez cache" || zle "8 lista usług pusta przy niepełnym cache"
+
+# 9. Awaria usługi hosta z dynamicznym UID to nie kontener, a crash w libpod to kontener.
+nowy; teraz=$(date +%s)
+zrzuty=""; for d in 3 2 1 0; do zrzuty+="{\"COREDUMP_EXE\":\"/usr/bin/bash\",\"COREDUMP_CGROUP\":\"/system.slice/anydesk.service\",\"COREDUMP_UID\":\"60578\",\"COREDUMP_TIMESTAMP\":\"$(( (teraz - d * 86400 - 60) * 1000000 ))\"}"$'\n'; done
+for i in 1 2 3; do zrzuty+="{\"COREDUMP_EXE\":\"/usr/bin/demon\",\"COREDUMP_CGROUP\":\"/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-abc.scope/container\",\"COREDUMP_UID\":\"1000\",\"COREDUMP_TIMESTAMP\":\"$(( (teraz - 600) * 1000000 ))\"}"$'\n'; done
+printf '%s' "$zrzuty" >"$T/zrzuty.json"
+python3 -I -c 'import json,sys; print(json.dumps([{"exe":d["COREDUMP_EXE"],"uid":int(d["COREDUMP_UID"]),"time":int(d["COREDUMP_TIMESTAMP"])} for d in map(json.loads, open(sys.argv[1]))]))' "$T/zrzuty.json" >"$T/lista.json"
+out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; coredumpctl() { cat "$T/lista.json"; }; kontrola_awarii')
+grep -q 'bash (ostatnio' <<<"$out" && grep -q 'pada regularnie' <<<"$out" && ok "9a usługa hosta pada regularnie" || zle "9a anydesk uznany za kontener"
+grep -q 'demon (w kontenerze' <<<"$out" && ok "9b libpod to kontener" || zle "9b crash w libpod nie oznaczony jako kontener"
+sed -i 's#/usr/bin/bash#/usr/bin/nie-ma-takiego#' "$T/zrzuty.json"
+out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q 'pada regularnie' <<<"$out" && zle "9c usunięty program nadal pada regularnie" || ok "9c awarie usuniętego programu bez uwagi"
+
+# 10. Ostrzeżenie pip na stderr to nie konflikt.
+nowy; out=$(uruchom 'dnf() { :; }; ldd() { :; }
+    jako_wlasciciel() { case "$*" in *"pip check"*) echo "WARNING: ~/.cache/pip is not writable" >&2; echo "No broken requirements found." ;; esac; }
+    kontrola_zaleznosci')
+grep -q 'pip --user kłóci' <<<"$out" && zle "10 pip: ostrzeżenie ze stderr jako konflikt" || ok "10 pip: stderr nie jest konfliktem"
+
+# 11 i 12. Sieć: przerwa sprzed roku nie jest świeża; jeden wolny pomiar to jeszcze nie uwaga.
+# Atrapy jednego połączenia kablowego, żeby wynik nie zależał od sieci maszyny (w CI nie ma NetworkManagera).
+siec='nmcli() { case "$*" in
+        "-t -f NAME,TYPE,DEVICE connection show --active") echo "Kabel:802-3-ethernet:eth9" ;;
+        "-g IP4.ADDRESS device show eth9") echo 10.0.0.2/24 ;; "-g IP4.GATEWAY device show eth9") echo 10.0.0.1 ;;
+        "networking connectivity check") echo full ;; esac; }
+    ip() { case "$*" in "neigh show"*) echo "10.0.0.1 lladdr aa:bb:cc:dd:ee:ff REACHABLE" ;;
+        "-4 route get"*) echo "1.1.1.1 via 10.0.0.1 dev eth9 src 10.0.0.2" ;; esac; }
+    ping() { printf "10 packets transmitted, 10 received, 0%% packet loss\nrtt min/avg/max/mdev = 1.0/5.0/9.0/1.0 ms\n"; }
+    resolvectl() { return 1; }; journalctl() { :; }; curl() { return 7; }'
+nowy; BEZ_PREDKOSCI=1 uruchom "$siec; raport_sieci" >/dev/null
+lacze=$(awk -F';' 'END {print $2}' "$T/siec.csv"); mac=$(awk -F';' 'END {print $9}' "$T/siec.csv")
+nm="host NetworkManager[1]: <info>  [1.0] manager: NetworkManager state is now"
+printf '%s\n' "2025-12-30T10:00:00+0100 $nm CONNECTED_GLOBAL" "2025-12-30T10:01:00+0100 $nm CONNECTED_LOCAL" "2025-12-30T10:03:00+0100 $nm CONNECTED_GLOBAL" >"$T/nm.log"
+out=$(BEZ_PREDKOSCI=1 uruchom "$siec"'; journalctl() { case "$*" in *NetworkManager*) cat "$T/nm.log" ;; esac; }; raport_sieci')
+grep -q 'internet znikał' <<<"$out" && zle "11 przerwa z 30.12 zeszłego roku uznana za świeżą" || ok "11 przerwa sprzed roku nie zapala uwagi"
+{ head -1 "$T/siec.csv"; for i in 1 2 3 4 5; do echo "2026-11-2$i 10:00;$lacze;1;10;0;5;400;400;$mac"; done; } >"$T/siec2.csv"; mv "$T/siec2.csv" "$T/siec.csv"
+predkosc='curl() { case "$*" in *speed.cloudflare*) cat >/dev/null 2>&1 </dev/null; echo 12500000 ;; *) command curl "$@" ;; esac; }'
+out=$(uruchom "$siec; $predkosc; raport_sieci")
+grep -q 'wolniej niż zwykle' <<<"$out" && grep -q 'UWAGA: pobieranie' <<<"$out" && zle "12a uwaga po jednym wolnym pomiarze" || ok "12a jeden wolny pomiar bez uwagi"
+out=$(uruchom "$siec; $predkosc; raport_sieci")
+grep -q 'UWAGA: pobieranie' <<<"$out" && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi"
+
+rm -rf "$S"/t.*; exit $wynik

@@ -1,0 +1,336 @@
+# sweep: sprzątanie (krok 3).
+# Moduł wczytywany przez sweep; sam niczego nie uruchamia.
+# shellcheck shell=bash
+
+# Stare wpisy npx (MCP i jednorazowe narzędzia). Pomija te, z których działa jakiś proces.
+czysc_npx() {
+    local katalog="$HOME/.npm/_npx" wpis
+    [ -d "$katalog" ] || return 0
+    find "$katalog" -mindepth 1 -maxdepth 1 -type d -mtime +30 -print0 |
+        while IFS= read -r -d '' wpis; do
+            pgrep -f -- "$wpis" >/dev/null && continue
+            rm -rf -- "$wpis" && echo "   $(t 'removed %s' "$(basename "$wpis")")"
+        done
+}
+
+# Anonimowe wolumeny Dockera po testach: postgres, pgvector, redis i splunk deklarują VOLUME, więc
+# kontener testowy usunięty bez -v zostawia pusty wolumen (ok. 48 MB). 30.09.2026 było ich 22,
+# 12.11.2026 już 708 (44 GB). Usuwamy wolumen tylko wtedy, gdy jednocześnie:
+#   - nie jest podpięty do żadnego kontenera, także zatrzymanego (dangling=true),
+#   - ma etykietę com.docker.volume.anonymous i nazwę z 64 znaków hex,
+#   - nie należy do projektu compose (wolumeny compose mają nazwy i etykiety),
+#   - ma więcej niż DOCKER_WOLUMEN_DNI dni.
+# Obrazów nie ruszamy: obraz bez tagu bywa kopią projektu do cofnięcia zmian. Podmana też nie:
+# obrazy i wolumeny innych projektów żyją tylko tam, a `podman volume prune` kasuje także nazwane wolumeny.
+DOCKER_WOLUMEN_DNI=7
+DOCKER_CACHE_DNI=30
+DOCKER_ZWOLNIONE=0
+czysc_docker() {
+    command -v docker >/dev/null || return 0
+    # Zapytanie budzi docker.socket, a dockerd przy starcie podnosi kontenery z restart=unless-stopped.
+    if ! systemctl is-active -q docker.service; then
+        pokaz "   $(t 'docker is not running, skipping (a query would start it together with the containers)')"
+        return 0
+    fi
+    local granica v utworzony klucze sciezka bajty usuniete=0 zostaly=0
+    granica=$(date -d "-$DOCKER_WOLUMEN_DNI days" +%s)
+    while IFS= read -r v; do
+        [[ $v =~ ^[0-9a-f]{64}$ ]] || continue
+        IFS=$'\t' read -r utworzony sciezka klucze < <(docker volume inspect \
+            -f '{{.CreatedAt}}{{"\t"}}{{.Mountpoint}}{{"\t"}}{{range $k, $w := .Labels}}{{$k}} {{end}}' "$v" 2>/dev/null)
+        [[ " $klucze " == *" com.docker.volume.anonymous "* ]] || continue
+        [[ " $klucze " == *" com.docker.compose.project "* ]] && continue
+        utworzony=$(date -d "$utworzony" +%s 2>/dev/null) || continue
+        if [ "$utworzony" -gt "$granica" ]; then
+            zostaly=$((zostaly + 1))
+            continue
+        fi
+        bajty=$(sudo -n du -sb "$sciezka" 2>/dev/null | cut -f1)
+        # rm odmawia, gdy w międzyczasie ktoś podpiął wolumen; wtedy po prostu zostaje.
+        if docker volume rm "$v" >/dev/null 2>&1; then
+            usuniete=$((usuniete + 1))
+            DOCKER_ZWOLNIONE=$((DOCKER_ZWOLNIONE + ${bajty:-0}))
+        fi
+    done < <(docker volume ls -q -f dangling=true -f label=com.docker.volume.anonymous 2>/dev/null)
+    local wolumeny cache
+    if [ "$usuniete" -gt 0 ]; then wolumeny=$(t 'removed %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")"); else wolumeny=$(t none); fi
+    [ "$zostaly" -gt 0 ] && wolumeny+=$(t ', %s younger ones stay' "$zostaly")
+    zapisz "   $(t 'anonymous volumes older than %s days: %s' "$DOCKER_WOLUMEN_DNI" "$wolumeny")"
+    cache=$(t 'build cache older than %s days:' "$DOCKER_CACHE_DNI")
+    # Cache budowania nieużywany od miesiąca; świeże warstwy zostają, więc kolejny build nie zwalnia.
+    docker builder prune -f --filter "until=$((DOCKER_CACHE_DNI * 24))h" 2>/dev/null |
+        sed -n -e "s/^Total\( reclaimed space\)\{0,1\}:[[:space:]]*0B$/   $cache $(t none)/p" -e 't' -e "s/^Total\( reclaimed space\)\{0,1\}:[[:space:]]*/   $cache $(t freed) /p" |
+        while IFS= read -r linia; do zapisz "$linia"; done
+}
+
+# Stare wersje, które zostają po aktualizacjach (higiena od 17.11.2026). Każda funkcja usuwa tylko
+# to, czego nic już nie używa; dane programów zgłasza krok 5, a decyzję podejmuje człowiek.
+
+# usun_nieuruchomione OPIS PLIK...: dla wtyczek narzędzi, które po samoaktualizacji zostawiają
+# poprzednią binarkę. Usuwa każdy PLIK, z którego nie działa żaden proces.
+usun_nieuruchomione() {
+    local opis=$1 f dzialajace
+    shift
+    dzialajace=$(for p in /proc/[0-9]*; do readlink "$p/exe"; done 2>/dev/null)
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        grep -qxF -- "$f" <<<"$dzialajace" && continue
+        rm -- "$f" && pozycja "✕" "$opis ${f##*/}" "$(t 'previous version after a self-update')"
+    done
+    return 0
+}
+
+# Pythony z uv: `uv python upgrade` dokłada nową łatkę i zostawia starą (3.13.12 obok 3.13.18).
+# Środowiska wskazują na katalog wersji głównej (cpython-3.13-…), więc stara łatka jest zbędna.
+czysc_pythony_uv() {
+    command -v uv >/dev/null || return 0
+    local stare
+    stare=$(uv python list --only-installed --managed-python --output-format json 2>/dev/null | python3 -I -c '
+import json, sys
+naj = {}
+for p in json.load(sys.stdin):
+    v = p["version_parts"]; k = (p["implementation"], v["major"], v["minor"])
+    naj.setdefault(k, []).append((v["patch"], p["key"]))
+for wersje in naj.values():
+    for _, klucz in sorted(wersje)[:-1]:
+        print(klucz)
+' 2>/dev/null)
+    [ -n "$stare" ] || return 0
+    # shellcheck disable=SC2086
+    uv python uninstall $stare >/dev/null 2>&1 && pozycja "✕" "$(t 'Python from uv')" "$(t 'old patch releases: %s' "${stare//$'\n'/ }")" ||
+        blad "uv python uninstall $stare"
+}
+
+# Kopie modułów sweep sprzed zmian: zostaje 5 najnowszych.
+czysc_kopie_sweep() {
+    local katalog="$HOME/.local/share/cyrber-sweep/kopie" ile
+    [ -d "$katalog" ] || return 0
+    # shellcheck disable=SC2012
+    ile=$(ls -1t "$katalog"/moduly-*.tgz 2>/dev/null | tail -n +6 | tee >(xargs -r -d '\n' rm -f --) | grep -c .)
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'sweep copies')" "$(tn "$ile" '%d oldest copy, 5 stay' '%d oldest copies, 5 stay' "$ile")"
+    return 0
+}
+
+# Klucze GPG bez repozytorium (Fedora N-1 i N-2 po upgrade, odinstalowane repo), wyłączone pliki
+# repo bez pakietów i puste katalogi w /opt. Listę ustala raport_kluczy_i_repo z kroku 5; klucz
+# usunięty przez pomyłkę dnf zaimportuje ponownie przy pierwszej instalacji z tego repo.
+czysc_klucze_i_repo() {
+    raport_kluczy_i_repo >/dev/null 2>&1
+    local wpis
+    if [ ${#STARE_KLUCZE[@]} -gt 0 ]; then
+        # rpm 6: `rpm -e gpg-pubkey-…` działa, ale jest przestarzałe; rpmkeys bierze sam identyfikator.
+        sudo rpmkeys --delete "${STARE_KLUCZE[@]#gpg-pubkey-}" 2>/dev/null &&
+            pozycja "✕" "$(t 'GPG keys')" "$(tn ${#STARE_KLUCZE[@]} '%d key without a repository' '%d keys without a repository' ${#STARE_KLUCZE[@]})" || blad "rpmkeys --delete ${STARE_KLUCZE[*]#gpg-pubkey-}"
+    fi
+    for wpis in "${STARE_REPO[@]}"; do
+        case $wpis in
+            /etc/yum.repos.d/*.repo) sudo rm -f -- "$wpis" && pozycja "✕" "${wpis##*/}" "$(t 'disabled repository without packages')" ;;
+            /opt/*/) sudo rmdir -- "$wpis" 2>/dev/null && pozycja "✕" "${wpis%/}" "$(t 'empty directory')" ;;
+        esac
+    done
+    return 0
+}
+
+# Worktree po zadaniach (wszystkie dodatkowe worktree repozytoriów z KATALOGI_PROJEKTOW): przy pracy z worktree
+# katalog na każde zadanie zostaje po merge'u (28.11.2026: 92 katalogi, 66 po scalonych PR-ach, ok. 10 GB). Wiek commita
+# nic nie mówi, a squash-merge ukrywa scalenie przed gitem, więc o stanie decyduje PR/MR z gh i glab.
+# Zbędny jest worktree bez zmian, z HEAD równym głowie scalonego PR-a albo z odłączonym HEAD,
+# którego commity są na remote. stan_worktree ustawia WT_REPO, WT_GALAZ, WT_STAN i WT_OPIS.
+declare -A WT_PR=()
+lista_worktree() {
+    local k d
+    for k in "${KATALOGI_PROJEKTOW[@]}"; do
+        for d in "$k"/*/.git; do
+            [ -d "$d" ] && jako_wlasciciel git --git-dir="$d" worktree list --porcelain | sed -n 's/^worktree //p' | tail -n +2
+        done
+    done
+}
+stan_worktree() {
+    local wt=$1 g=(jako_wlasciciel git -C "$1") zmiany wiersz stan sha nr
+    WT_GALAZ=""
+    # Uszkodzony plik .git (repo główne przeniesione): git milczy, więc bez tego wyszedłby „zbędny”.
+    if ! WT_REPO=$("${g[@]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+        WT_STAN=w_toku; WT_OPIS=$(t 'git cannot read the repo, check by hand'); return
+    fi
+    WT_REPO=$(dirname "$WT_REPO")
+    WT_GALAZ=$("${g[@]}" branch --show-current)
+    # worktree remove --force kasuje też pliki ignorowane (.env, notatki), więc liczą się
+    # jak zmiany, poza katalogami, które odtworzy build.
+    if ! zmiany=$("${g[@]}" status --porcelain --ignored); then
+        WT_STAN=w_toku; WT_OPIS=$(t 'git status does not work, check by hand'); return
+    fi
+    zmiany=$(grep -vE '^!! (.*/)?(node_modules|target|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|dist|build|\.next|project/project)/$' <<<"$zmiany" | grep -c .)
+    if [ "$zmiany" -gt 0 ]; then
+        WT_STAN=zmiany; WT_OPIS=$(tn "$zmiany" '%d uncommitted change' '%d uncommitted changes' "$zmiany"); return
+    fi
+    # Pliki innego właściciela (__pycache__ roota z kontenera): worktree remove skasowałby .git i padł
+    # na nich, a pół katalogu bez .git zostałoby poza zasięgiem sweep.
+    if [ -n "$(jako_wlasciciel find "$wt" ! -uid "$(jako_wlasciciel id -u)" -print -quit 2>/dev/null)" ]; then
+        WT_STAN=zmiany; WT_OPIS=$(t 'files of another owner, e.g. root from a container'); return
+    fi
+    if [ -z "$WT_GALAZ" ]; then
+        # Świeży `worktree add --detach` to zwykle początek pracy w innym oknie.
+        if [ -n "$(find "$("${g[@]}" rev-parse --path-format=absolute --git-path HEAD)" -mmin -2880)" ]; then
+            WT_STAN=w_toku; WT_OPIS=$(t 'detached HEAD from the last 2 days')
+        elif [ -z "$("${g[@]}" log --oneline -1 HEAD --not --remotes)" ]; then
+            WT_STAN=zbedny; WT_OPIS=$(t 'commits on the remote')
+        else
+            WT_STAN=w_toku; WT_OPIS=$(t 'commits only local')
+        fi
+        return
+    fi
+    if [ -z "${WT_PR[$WT_REPO]+x}" ]; then
+        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && if jako_wlasciciel git remote get-url origin | grep -q github.com; then
+            jako_wlasciciel gh pr list --state all --limit 500 --json state,headRefName,headRefOid,number \
+                --jq '.[] | [(.state | ascii_downcase), .headRefName, .headRefOid, "#\(.number)"] | @tsv'
+        else
+            for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json; done |
+                python3 -Ic 'import json,sys
+s, i, d = sys.stdin.read(), 0, json.JSONDecoder()
+while (i := s.find("[", i)) >= 0:
+    lista, i = d.raw_decode(s, i)
+    for m in lista:
+        print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")'
+        fi 2>/dev/null) || WT_PR[$WT_REPO]=""
+    fi
+    wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
+    IFS=$'\t' read -r stan _ sha nr <<<"$wiersz"
+    if [ -z "${WT_PR[$WT_REPO]}" ]; then
+        WT_STAN=w_toku; WT_OPIS=$(t 'PR state unknown')
+    elif [ "$stan" = merged ] && [ "$sha" = "$("${g[@]}" rev-parse HEAD)" ]; then
+        WT_STAN=zbedny; WT_OPIS=$(t '%s merged' "$nr")
+    elif [ "$stan" = merged ]; then
+        WT_STAN=w_toku; WT_OPIS="$(t '%s merged' "$nr")$(t ', but HEAD differs from the PR')"
+    elif [ -n "$stan" ]; then
+        WT_STAN=w_toku; WT_OPIS="$nr ${stan/opened/open}"
+    else
+        WT_STAN=w_toku; WT_OPIS=$(t 'no PR')
+    fi
+}
+
+# Usuwa zbędne worktree, chyba że jakiś proces ma w nim katalog roboczy.
+czysc_worktree() {
+    local wt zajete ile=0 bajty=0 rozmiar
+    zajete=$(for p in /proc/[0-9]*; do readlink "$p/cwd"; done 2>/dev/null | sort -u)
+    for wt in $(lista_worktree); do
+        [ -d "$wt" ] || continue
+        stan_worktree "$wt"
+        [ "$WT_STAN" = zbedny ] || continue
+        grep -q -e "^$wt\$" -e "^$wt/" <<<"$zajete" && continue
+        rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
+        if git -C "$WT_REPO" worktree remove --force "$wt" 2>>"$LOG"; then
+            [ -n "$WT_GALAZ" ] && git -C "$WT_REPO" branch -D "$WT_GALAZ" >/dev/null 2>&1
+            echo "      ${wt/#$HOME/\~} ($WT_OPIS)" >>"$LOG"
+            ile=$((ile + 1)); bajty=$((bajty + ${rozmiar:-0}))
+        else
+            blad "git worktree remove $wt"
+        fi
+    done
+    [ "$ile" -gt 0 ] && pozycja "✕" "worktree" "$(tn "$ile" '%d merged directory (%s)' '%d merged directories (%s)' "$ile" "$(czytelnie "$bajty")")"
+    return 0
+}
+
+# Migawka post zamyka parę z kroku 1; bez migawki pre (brak snappera) nie ma czego zamykać.
+migawka_post() {
+    [ -n "${MIGAWKA_PRE:-}" ] || return 0
+    if MIGAWKA_POST=$(sudo snapper -c root create -t post --pre-number "$MIGAWKA_PRE" -p \
+        --cleanup-algorithm number -d "sweep $(date '+%F %H:%M')"); then
+        pokaz "-- $(t 'post snapshot no. %s' "$MIGAWKA_POST")"
+    else
+        MIGAWKA_POST=""
+        blad "$(t 'post snapshot')"
+    fi
+}
+
+# Miejsce zajęte przez to, co krok 3 czyści. df tego nie pokaże od razu: migawki snappera / i /home
+# trzymają usunięte pliki do wygaśnięcia (20.10.2026 cargo-cache zwolnił 1,2 GB, df: zero).
+# Bez .cache/libdnf5: `dnf -C` w krokach 4 i 5 odtwarzał go w tej samej minucie, więc każdy przebieg
+# meldował 220-310 MB „zwolnione”, których nie było (16.11.2026).
+SPRZATANE_KATALOGI=(.cache/thumbnails .cache/uv .cache/pip .npm/_cacache .npm/_npx .cargo/registry .cargo/git
+    .local/share/uv/python)
+rozmiar_sprzatanych() {
+    local kat=() k
+    for k in "${SPRZATANE_KATALOGI[@]}"; do [ -d "$HOME/$k" ] && kat+=("$HOME/$k"); done
+    { du -sb "${kat[@]}" 2>/dev/null; sudo -n du -sb /var/log/journal /var/lib/systemd/coredump 2>/dev/null; } |
+        awk '{ s += $1 } END { print s + 0 }'
+}
+
+# Krok 3: zbędne pakiety, migawka post, pamięć podręczna, stare logi, zrzuty awarii i śmieci Dockera.
+usun_nieuzywane_flatpaki() {
+    local flatpaki ile
+    command -v flatpak >/dev/null || return 0
+    pokaz "-- flatpak uninstall --unused"
+    flatpaki=$(flatpak list --columns=ref 2>/dev/null | grep -c .)
+    flatpak uninstall --unused -y || blad "flatpak uninstall --unused"
+    ile=$(( flatpaki - $(flatpak list --columns=ref 2>/dev/null | grep -c .) ))
+    if [ "$ile" -gt 0 ]; then pozycja "✕" "flatpak" "$(tn "$ile" '%d unused package' '%d unused packages' "$ile")"; else pozycja "✓" "flatpak" "$(t 'nothing unused')"; fi
+}
+
+sprzatanie() {
+    local przed po zysk pliki_przed pliki_po transakcja zmiany dziennik ile
+    przed=$(wolne_miejsce)
+    pliki_przed=$(rozmiar_sprzatanych)
+    # Wynik dnf i flatpaka widać tylko na ekranie, więc do logu idzie lista usuniętych pakietów.
+    pokaz "-- dnf autoremove"
+    transakcja=$(ostatnia_transakcja_dnf)
+    sudo dnf autoremove "${TAK[@]}" || blad "dnf autoremove"
+    if [ "$(ostatnia_transakcja_dnf)" != "$transakcja" ]; then
+        zmiany=$(dnf history info "$(ostatnia_transakcja_dnf)" 2>/dev/null | awk '$1 == "Remove" {print "      " $2}')
+        pozycja "✕" "dnf autoremove" "$(tn "$(grep -c . <<<"$zmiany")" '%d package without dependents' '%d packages without dependents' "$(grep -c . <<<"$zmiany")")"
+        echo "$zmiany" >>"$LOG"
+    else
+        pozycja "✓" "dnf autoremove" "$(t 'nothing unneeded')"
+    fi
+    usun_nieuzywane_flatpaki
+    migawka_post
+
+    pokaz "-- $(t 'system journal, crash dumps and thumbnails older than 2 weeks')"
+    dziennik=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
+    sudo journalctl --vacuum-time=2weeks -q 2>/dev/null
+    po=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
+    dziennik=$(( ${dziennik:-0} - ${po:-0} ))
+    if [ "$dziennik" -ge 1048576 ]; then pozycja "✕" "$(t 'system journal')" "$(t '%s older than 2 weeks' "$(czytelnie "$dziennik")")"; else pozycja "✓" "$(t 'system journal')" "$(t 'nothing older than 2 weeks')"; fi
+    ile=$(sudo find /var/lib/systemd/coredump -type f -mtime +14 -print -delete 2>/dev/null | grep -c .)
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'crash dumps')" "$(tn "$ile" '%d file older than 2 weeks' '%d files older than 2 weeks' "$ile")"
+    # Miniatury nieoglądane od miesiąca; świeże zostają, żeby Nautilus nie generował ich od nowa.
+    ile=$(find "$HOME/.cache/thumbnails" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t thumbnails)" "$(tn "$ile" '%d file not viewed for 30 days' '%d files not viewed for 30 days' "$ile")"
+    cicho uv uv cache prune
+    cicho npm npm cache verify
+    # Rejestr cargo trzymał 1 GB rozpakowanych źródeł (20.10.2026); autoclean zostawia archiwa,
+    # więc kolejna kompilacja nie pobiera ich od nowa.
+    cicho cargo-cache cargo-cache --autoclean
+    pokaz "-- npx: $(t 'entries older than 30 days')"
+    czysc_npx
+    # pip nie ma przycinania po wieku; wheel nieużyty od miesiąca pobierze się w razie potrzeby.
+    ile=$(find "$HOME/.cache/pip" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'pip cache')" "$(tn "$ile" '%d file unused for 30 days' '%d files unused for 30 days' "$ile")"
+    pokaz "-- $(t 'old program versions')"
+    wtyczki hak_wtyczki wtyczka_sprzatanie
+    czysc_pythony_uv
+    czysc_kopie_sweep
+    czysc_klucze_i_repo
+    czysc_worktree
+    pokaz "-- $(t 'hygiene: leftovers without a program and unchanged for %s days' "$HIGIENA_DNI")"
+    czysc_pozostalosci
+    if [ "$HIGIENA_KWARANTANNA" -gt 0 ]; then
+        wynik ok Higiena "$(tn "$HIGIENA_KWARANTANNA" '%d item to quarantine (%s), sweep --quarantine' '%d items to quarantine (%s), sweep --quarantine' "$HIGIENA_KWARANTANNA" "$(czytelnie "$HIGIENA_BAJTY")")"
+    elif [ "$HIGIENA_BAJTY" -gt 0 ]; then
+        wynik ok Higiena "$(t 'old cache and dead links removed (%s)' "$(czytelnie "$HIGIENA_BAJTY")")"
+    else
+        wynik ok Higiena "$(t 'no leftovers unused for %s days' "$HIGIENA_DNI")"
+    fi
+    pokaz "-- Docker: $(t 'anonymous volumes after tests and old build cache')"
+    czysc_docker
+
+    po=$(wolne_miejsce)
+    # Wolumeny Dockera leżą poza katalogami z rozmiar_sprzatanych, więc liczymy je osobno.
+    pliki_po=$(( $(rozmiar_sprzatanych) - DOCKER_ZWOLNIONE ))
+    # Pakiety (autoremove, flatpak) widać w df, pamięć podręczną w rozmiarze katalogów; bierzemy więcej.
+    zysk=$(( po - przed > pliki_przed - pliki_po ? po - przed : pliki_przed - pliki_po ))
+    if [ "$zysk" -ge 1048576 ]; then
+        wynik ok Sprzątanie "$(t 'freed %s' "$(czytelnie "$zysk")")$([ $((po - przed)) -lt $((zysk / 2)) ] && t ' (df shows it after the snapshots expire)')"
+    else
+        wynik ok Sprzątanie "$(t 'nothing to remove')"
+    fi
+}

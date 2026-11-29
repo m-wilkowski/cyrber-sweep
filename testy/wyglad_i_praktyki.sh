@@ -1,0 +1,109 @@
+#!/bin/bash
+# Testy rundy „wygląd wyniku i dobre praktyki”.
+L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
+. "$L/testy/jezyk.sh"
+# Konfiguracja i wtyczki z prawdziwego ~ nie mogą trafić do testów.
+export XDG_CONFIG_HOME="$S/config"
+ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
+nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
+uruchom() {
+    bash -c 'unset GITHUB_TOKEN; export LOG=$T/log PODSUMOWANIE=$T/pods KATALOG_LOGOW=$T HISTORIA_SIECI=$T/siec.csv
+        TAK=(); OFFLINE=${OFFLINE:-0}; set -u; for m in '"$L"'/*.sh; do . "$m"; done; '"$1" 2>&1
+}
+
+# W1. Krok 2: zmiana wersji jako ↑, narzędzia bez zmian w jednej linii, wyjście polecenia w logu.
+nowy; mkdir "$T/bin"; printf '#!/bin/sh\n[ "$1" = --version ] && cat %s/wer || { echo "pobieram..."; echo 2.0.1 > %s/wer; }\n' "$T" "$T" >"$T/bin/narz"
+printf '#!/bin/sh\n[ "$1" = --version ] && echo "stale 1.0" || echo "nic nowego"\n' >"$T/bin/stale"; chmod +x "$T"/bin/*; echo 2.0.0 >"$T/wer"
+out=$(PATH=$T/bin:$PATH uruchom 'aktualizuj narz narz update; aktualizuj stale stale update; podsumuj_narzedzia')
+grep -q '↑ narz.*2.0.0 → 2.0.1' <<<"$out" && ok "W1a zmiana wersji pokazana" || zle "W1a brak „2.0.0 → 2.0.1”"
+grep -q 'bez zmian.*stale' <<<"$out" && ! grep -q -- '-- stale update' <<<"$out" && ok "W1b bez zmian w jednej linii" || zle "W1b nagłówki zamiast jednej linii"
+grep -q 'pobieram' <<<"$out" && zle "W1c wyjście polecenia na ekranie" || { grep -q pobieram "$T/log" && ok "W1c wyjście w logu" || zle "W1c wyjście zginęło"; }
+
+# W2. Worktree z otwartym PR: jedna linia zbiorcza zamiast listy.
+nowy; out=$(uruchom 'lista_worktree() { printf "%s\n" /tmp /var; }; stan_worktree() { WT_STAN=w_toku; WT_GALAZ=g; WT_OPIS="#1 open"; }; du() { echo "1 x"; }; raport_worktree')
+[ "$(grep -c 'open)' <<<"$out")" = 0 ] && grep -q '2 w toku' <<<"$out" && ok "W2 worktree zwinięte" || zle "W2 worktree wypisane pojedynczo"
+
+# W3. Znane odmowy SELinux w jednej linii.
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { echo "audit: avc:  denied { sigkill } comm=\"pasta.avx2\" scontext=u:r:pasta_t:s0 tcontext=u:r:unconfined_t:s0"; }; kontrola_selinux')
+[ "$(grep -c . <<<"$out")" -le 3 ] && grep -q 'znanych' <<<"$out" && ok "W3 SELinux zwinięty" || zle "W3 SELinux: $(grep -c . <<<"$out") linii"
+
+# W4. Lista błędów w logu, bez zbędnej linii „Czas:”.
+nowy; uruchom 'BLEDY=("coś padło"); TYLKO_STAN=0; TYLKO_SIEC=0; pokaz_podsumowanie' >/dev/null
+grep -q 'coś padło' "$T/log" && ! grep -q '^Czas:' "$T/log" && ok "W4 błędy w logu" || zle "W4 log bez listy błędów"
+
+# W5. Spóźniony serwer: jedna linia zamiast trzech.
+nowy; out=$(uruchom 'sudo() { :; }; curl() { echo "<hash type=\"sha256\">$(printf "a%.0s" {1..64})</hash>"; }; swieze_metadane_dnf')
+[ "$(grep -c 'metadane' <<<"$out")" = 1 ] && ok "W5 metadane jedną linią" || zle "W5 metadane: $(grep -c metadane <<<"$out") linii"
+
+# W6. Do ręcznej bez zadań: jedna linia.
+nowy; out=$(uruchom 'raport_fedory() { echo "Fedora: 45 to najnowsze wydanie."; }; raport_pythona() { :; }; raport_rustup() { :; }
+    powiadom_go() { :; }; CZASY=(); raport_recznych')
+[ "$(grep -c . <<<"$out")" = 1 ] && ok "W6 do ręcznej jedną linią" || zle "W6 do ręcznej: $(grep -c . <<<"$out") linii"
+
+# P1. Bateria poniżej 30% bez zasilacza: krok 1 pominięty przed migawką.
+nowy; mkdir -p "$T/AC" "$T/BAT0"; echo 0 >"$T/AC/online"; echo 12 >"$T/BAT0/capacity"
+out=$(uruchom 'ZASILANIE=$T; sudo() { echo "SUDO $*"; }; swieze_metadane_dnf() { :; }; aktualizuj_flatpaki() { :; }; fwupdmgr() { :; }; flatpak() { :; }; dnf() { :; }; aktualizuj_system')
+grep -q 'SUDO snapper' <<<"$out" && zle "P1 krok 1 ruszył na baterii 12%" || { grep -q 'bateria 12%' <<<"$out" && ok "P1 bateria chroni krok 1" || zle "P1 brak komunikatu o baterii"; }
+
+# P2. --offline: dnf upgrade --offline zamiast na żywo.
+nowy; mkdir -p "$T/AC"; echo 1 >"$T/AC/online"
+out=$(OFFLINE=1 uruchom 'ZASILANIE=$T; sudo() { echo "SUDO $*"; }; swieze_metadane_dnf() { :; }; aktualizuj_flatpaki() { :; }; fwupdmgr() { :; }; flatpak() { :; }; dnf() { :; }; aktualizuj_system')
+grep -q 'SUDO dnf upgrade --offline' <<<"$out" && ok "P2 --offline" || zle "P2 brak dnf upgrade --offline"
+
+# P3. Scrub btrfs: stary albo z błędami to uwaga.
+nowy; out=$(uruchom 'lsblk() { :; }; sudo() { "$@"; }; btrfs() { case "$1" in device) ;; scrub) printf "Scrub started:    %s\nStatus:           finished\nError summary:    csum=2\n" "$(date -d "-50 days" "+%a %b %e %T %Y")" ;; esac; }; raport_dyskow')
+grep -q 'UWAGA: btrfs scrub' <<<"$out" && grep -qP '^uwaga\tZdrowie\t.*scrub' "$T/pods" && ok "P3 scrub z błędami zgłoszony" || zle "P3 scrub nie sprawdzony"
+
+# P4. HSI: uwaga tylko przy zmianie poziomu.
+nowy; echo 'HSI:1' >"$T/hsi.ostatnio"
+out=$(uruchom 'fwupdmgr() { echo "Host Security ID: HSI:1! (v2.0)"; }; kontrola_hsi')
+grep -q UWAGA <<<"$out" && zle "P4a HSI bez zmiany daje uwagę" || ok "P4a HSI bez zmiany cicho"
+out=$(uruchom 'fwupdmgr() { echo "Host Security ID: HSI:0! (v2.0)"; }; kontrola_hsi')
+grep -q 'UWAGA.*HSI:1.*HSI:0' <<<"$out" && ok "P4b zmiana HSI zgłoszona" || zle "P4b zmiana HSI bez uwagi"
+
+# P5. restic check: błąd sprawdzenia i brak sprawdzenia od 2 tygodni to uwaga.
+nowy; mkdir -p "$T/home/.config/systemd/user" "$T/home/.local/state"; touch "$T/home/.config/systemd/user/backup-restic.service"
+echo "$(date -d '-20 days' +%s) 0" >"$T/home/.local/state/restic-check"
+out=$(HOME=$T/home uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { :; }; kontrola_kopii')
+grep -q 'UWAGA.*sprawdzenie' <<<"$out" && ok "P5a stare sprawdzenie restic zgłoszone" || zle "P5a stare sprawdzenie restic ciche"
+echo "$(date +%s) 1" >"$T/home/.local/state/restic-check"
+out=$(HOME=$T/home uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { :; }; kontrola_kopii')
+grep -qP '^uwaga\tKopia' "$T/pods" && ok "P5b błąd restic check w podsumowaniu" || zle "P5b błąd restic check bez uwagi"
+
+# P6. Bez snappera z konfiguracją root krok 1 idzie dalej bez migawki, z informacją w kroku.
+nowy; mkdir -p "$T/AC"; echo 1 >"$T/AC/online"
+out=$(uruchom 'ZASILANIE=$T; sudo() { [ "$1" = snapper ] && return 1; echo "SUDO $*"; }; swieze_metadane_dnf() { :; }; aktualizuj_flatpaki() { :; }; fwupdmgr() { :; }; flatpak() { :; }; dnf() { :; }; aktualizuj_system; echo "PRE=${MIGAWKA_PRE:-brak}"')
+grep -q 'SUDO dnf upgrade' <<<"$out" && grep -q 'bez migawek' <<<"$out" && grep -qx 'PRE=brak' <<<"$out" &&
+    ok "P6 krok 1 bez snappera" || zle "P6 krok 1 bez snappera: $out"
+
+# P7. Bez migawki pre krok 3 nie zakłada migawki post i nie zgłasza błędu.
+nowy; out=$(uruchom 'sudo() { echo "SUDO $*"; }; BLEDY=(); MIGAWKA_PRE=""; migawka_post; echo "BLEDY=${#BLEDY[@]}"')
+! grep -q 'SUDO snapper' <<<"$out" && grep -qx 'BLEDY=0' <<<"$out" && ok "P7 bez migawki post" || zle "P7: $out"
+nowy; out=$(uruchom 'sudo() { echo 42; }; BLEDY=(); MIGAWKA_PRE=41; migawka_post; echo "POST=$MIGAWKA_POST"')
+grep -qx 'POST=42' <<<"$out" && ok "P7b migawka post po pre" || zle "P7b: $out"
+
+# P8. Krok 4: brak snappera to uwaga z przyczyną, a nie „brak migawek”.
+nowy; out=$(uruchom 'sudo() { [ "$1" = snapper ] && return 1; }; kontrola_migawek')
+grep -q 'UWAGA: brak snappera z konfiguracją root' <<<"$out" && grep -qP '^uwaga\tBezpieczeństwo' "$T/pods" &&
+    ok "P8 krok 4 zgłasza brak snappera" || zle "P8: $out"
+
+# W20. Wygląd na świeżej Fedorze (VM 29.11.2026).
+# a) Nagłówek migawek w języku interfejsu.
+nowy; out=$(JEZYK=en uruchom 'ma_snappera() { false; }; kontrola_migawek')
+grep -q -- '-- Snapshots:' <<<"$out" && ! grep -q Migawki <<<"$out" && ok "W20a migawki po angielsku" || zle "W20a: $out"
+# b) Karta wirtualna podaje prędkość -1 i duplex unknown: to brak danych, nie „-1 Mb/s”.
+nowy; out=$(uruchom 'cat() { case $1 in */speed) echo -1 ;; */duplex) echo unknown ;; esac; }; opis_kabla ens3; echo "$krotko|$opis"')
+[ "$out" = "kabel|kabel" ] && ok "W20b karta wirtualna bez -1 Mb/s" || zle "W20b: $out"
+# c) Bez worktree i bez cache nagłówek mówi „brak”, a nie zostaje pusty.
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'lista_worktree() { :; }; raport_worktree; raport_pamieci_podrecznej')
+[ "$out" = "$(printf -- '-- Worktree gita: brak\n-- Największa pamięć podręczna: brak')" ] && ok "W20c puste sekcje z „brak”" || zle "W20c: $out"
+# d) Etykieta dłuższa niż 12 znaków („Bezpieczeństwo”) poszerza kolumnę w tekście i w fastfetch,
+#    zamiast rozjeżdżać ją albo sklejać z treścią.
+nowy; printf 'uwaga\tBezpieczeństwo\tzapora\nok\tSystem\tdnf\n' >"$T/pods"
+out=$(uruchom 'wyniki_tekstem')
+kolumny=$(LC_ALL=C.UTF-8 awk '{ print index($0, "zapora") + index($0, "dnf") }' <<<"$out" | sort -u | wc -l)
+ff=$(uruchom 'fastfetch() { command cat "$2"; }; obraz_maszyny() { printf "Dysk\t1 GB\n"; }; podsumowanie_fastfetch')
+[ "$kolumny" = 1 ] && grep -q 'Bezpieczeństwo zapora' <<<"$ff" && grep -q 'System         dnf' <<<"$ff" &&
+    grep -q '  Dysk           {#}1 GB' <<<"$ff" && ok "W20d długa etykieta wyrównana" || zle "W20d: $out $(grep -E 'zapora|dnf|Dysk' <<<"$ff")"
+
+rm -rf "$S"/t.*; exit $wynik

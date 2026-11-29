@@ -1,0 +1,1579 @@
+# Polskie tłumaczenie Cyrber Sweep. Tekst źródłowy (msgid) stoi w kodzie po angielsku.
+# Nowe teksty z kodu: xgettext jak w testy/tlumaczenia.sh, potem msgmerge -U komunikaty/pl.po.
+msgid ""
+msgstr ""
+"Project-Id-Version: cyrber-sweep\n"
+"Language: pl\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+#, sh-printf-format
+msgid "sweep: %s, line %s: JEZYK is a language code, e.g. pl or en"
+msgstr "sweep: %s, wiersz %s: JEZYK to kod języka, np. pl albo en"
+
+msgid "WARNING:"
+msgstr "UWAGA:"
+
+msgid "Failed:"
+msgstr "Nie udało się:"
+
+msgid "SUGGESTION:"
+msgstr "PROPOZYCJA:"
+
+msgid "None."
+msgstr "Brak."
+
+msgid "No."
+msgstr "Nie."
+
+msgid ""
+"Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed]\n"
+"       sweep --quarantine | --restore ~/PATH | --config\n"
+"  -y, --yes         dnf and fwupdmgr do not ask for confirmation\n"
+"  --all             updates tools even when they were checked within the last day\n"
+"  --offline         dnf packages are installed on reboot (sudo dnf offline reboot), not in the live session\n"
+"  --status          only steps 4-6 (checks, unused, suggestions), no changes to the system\n"
+"  --network         only network diagnostics, without sudo\n"
+"  --no-speed        no speed test (about 70 MB of traffic)\n"
+"  --quarantine      what hygiene set aside (leftovers of programs, old copies) and when it goes away\n"
+"  --restore PATH    puts an item from quarantine back in place\n"
+"  --config          values used from ~/.config/cyrber-sweep/config or the defaults\n"
+"\n"
+"Steps: 1 system, 2 tools (once a day), 3 cleanup with hygiene (old versions and leftovers\n"
+"unused for 90 days go to quarantine for 30 days), 4 checks (security and backups, health,\n"
+"dependencies, network, manual updates), 5 unused, 6 suggestions; a summary at the end.\n"
+"Steps 5 and 6 only report. Modules: the script directory (after install.sh /usr/local/lib/cyrber-sweep/).\n"
+"Logs: ~/.local/state/cyrber-sweep/ (30 days, at least the last 20), also siec.csv and uzycie.tsv."
+msgstr ""
+"Użycie: sweep [-y|--tak] [--wszystko] [--offline] [--stan] [--siec] [--bez-predkosci]\n"
+"       sweep --kwarantanna | --przywroc ~/ŚCIEŻKA | --config\n"
+"  -y, --tak         dnf i fwupdmgr nie pytają o potwierdzenie\n"
+"  --wszystko        aktualizuje narzędzia także wtedy, gdy były sprawdzane w ciągu doby\n"
+"  --offline         pakiety dnf instaluje restart (sudo dnf offline reboot), nie żywa sesja\n"
+"  --stan            tylko kroki 4-6 (kontrola, nieużywane, propozycje), bez zmian w systemie\n"
+"  --siec            tylko diagnostyka sieci, bez sudo\n"
+"  --bez-predkosci   bez testu prędkości (ok. 70 MB ruchu)\n"
+"  --kwarantanna     co higiena odłożyła (pozostałości po programach, stare kopie) i kiedy zniknie\n"
+"  --przywroc ŚCIEŻKA  przywraca pozycję z kwarantanny na miejsce\n"
+"  --config          wartości użyte z ~/.config/cyrber-sweep/config albo domyślne\n"
+"  Opcje działają też po angielsku: --yes, --all, --status, --network, --no-speed, --quarantine, --restore.\n"
+"\n"
+"Kroki: 1 system, 2 narzędzia (raz na dobę), 3 sprzątanie z higieną (stare wersje i pozostałości\n"
+"nieużywane od 90 dni idą do kwarantanny na 30 dni), 4 kontrola (bezpieczeństwo i kopie, zdrowie,\n"
+"zależności, sieć, aktualizacje ręczne), 5 nieużywane, 6 propozycje; na końcu podsumowanie.\n"
+"Kroki 5 i 6 tylko raportują. Moduły: katalog skryptu (po install.sh /usr/local/lib/cyrber-sweep/).\n"
+"Logi: ~/.local/state/cyrber-sweep/ (30 dni, co najmniej 20 ostatnich), tam też siec.csv i uzycie.tsv."
+
+msgid "Unknown option: %s (see: sweep --help)"
+msgstr "Nieznana opcja: %s (zobacz: sweep --help)"
+
+msgid "another run is still in progress"
+msgstr "inny przebieg jeszcze trwa"
+
+msgid "root does not move files in ~; run --restore from your own account"
+msgstr "root nie przenosi plików w ~; uruchom --przywroc ze swojego konta"
+
+msgid "Give a path: sweep --restore ~/PATH"
+msgstr "Podaj ścieżkę: sweep --przywroc ~/ŚCIEŻKA"
+
+msgid "arguments: %s"
+msgstr "argumenty: %s"
+
+msgid "link, DNS, latency"
+msgstr "łącze, DNS, opóźnienia"
+
+msgid "link, DNS, latency, speed"
+msgstr "łącze, DNS, opóźnienia, prędkość"
+
+msgid "network only"
+msgstr "tylko sieć"
+
+msgid "Network"
+msgstr "Sieć"
+
+msgid "link, DNS, latency and speed"
+msgstr "łącze, DNS, opóźnienia i prędkość"
+
+msgid "Summary"
+msgstr "Podsumowanie"
+
+msgid "root runs only --status; start a full run from your own account, sudo will ask for the password"
+msgstr "root wykonuje tylko --stan; pełny przebieg uruchom ze swojego konta, sudo zapyta o hasło"
+
+msgid "no terminal, sudo cannot ask for the password. Run it in a regular terminal window."
+msgstr "brak terminala, sudo nie zapyta o hasło. Uruchom w zwykłym oknie terminala."
+
+msgid "INTERRUPTED before the post snapshot"
+msgstr "PRZERWANO przed migawką post"
+
+msgid "sweep interrupted %s"
+msgstr "sweep przerwane %s"
+
+msgid "none"
+msgstr "brak"
+
+msgid "status only"
+msgstr "tylko stan"
+
+msgid "checks %s unused %s suggestions, no changes to the system"
+msgstr "kontrola %s nieużywane %s propozycje, bez zmian w systemie"
+
+msgid "full run"
+msgstr "pełny przebieg"
+
+msgid "updates %s cleanup and hygiene %s checks %s report"
+msgstr "aktualizacje %s sprzątanie i higiena %s kontrola %s raport"
+
+msgid "System"
+msgstr "System"
+
+msgid "dnf packages, flatpak apps, programs outside the repositories, firmware"
+msgstr "pakiety dnf, aplikacje flatpak, programy spoza repo, firmware"
+
+msgid "Tools"
+msgstr "Narzędzia"
+
+msgid "tools from plugins, uv, npm, cargo, pip, binaries from GitHub"
+msgstr "narzędzia z wtyczek, uv, npm, cargo, pip, binarki z GitHuba"
+
+msgid "Cleanup"
+msgstr "Sprzątanie"
+
+msgid "unneeded packages, journal, cache, old versions and leftovers (hygiene)"
+msgstr "zbędne pakiety, dziennik, cache, stare wersje i pozostałości (higiena)"
+
+msgid "Skipped: battery below %s%% without a charger."
+msgstr "Pominięte: bateria poniżej %s%% bez zasilacza."
+
+msgid "Checks"
+msgstr "Kontrola"
+
+msgid "security, health, dependencies, network, manual updates"
+msgstr "bezpieczeństwo, zdrowie, zależności, sieć, aktualizacje ręczne"
+
+msgid "Unused and leftovers"
+msgstr "Nieużywane i pozostałości"
+
+msgid "what lies around, never updates or nothing uses"
+msgstr "co leży, nic się nie aktualizuje albo nic tego nie używa"
+
+msgid "Suggestions"
+msgstr "Propozycje"
+
+msgid "changes worth considering, each with evidence from this machine"
+msgstr "zmiany warte rozważenia, każda z dowodem z tej maszyny"
+
+msgid "Security fixes"
+msgstr "Poprawki"
+
+msgid "Hygiene"
+msgstr "Higiena"
+
+msgid "Backup"
+msgstr "Kopia"
+
+msgid "Security"
+msgstr "Bezpieczeństwo"
+
+msgid "Restart"
+msgstr "Restart"
+
+msgid "Health"
+msgstr "Zdrowie"
+
+msgid "Dependencies"
+msgstr "Zależności"
+
+msgid "Manual"
+msgstr "Do ręcznej"
+
+msgid "Unused"
+msgstr "Nieużywane"
+
+msgid "Errors"
+msgstr "Błędy"
+
+msgid "kernel"
+msgstr "jądro"
+
+msgid "Hardware"
+msgstr "Sprzęt"
+
+msgid "Disk"
+msgstr "Dysk"
+
+msgid "Battery"
+msgstr "Bateria"
+
+msgid ", charging"
+msgstr ", ładuje"
+
+msgid ", on battery"
+msgstr ", na baterii"
+
+msgid "health"
+msgstr "zdrowie"
+
+msgid "iPhone over USB"
+msgstr "iPhone po USB"
+
+msgid "cable"
+msgstr "kabel"
+
+msgid "no connection"
+msgstr "brak połączenia"
+
+msgid "Run:"
+msgstr "Przebieg:"
+
+msgid "Error"
+msgstr "Błąd"
+
+msgid "Nothing needs attention"
+msgstr "Nic nie wymaga uwagi"
+
+msgid "Needs attention"
+msgstr "Wymaga uwagi"
+
+msgid "%%F %%H:%%M"
+msgstr "%%d.%%m.%%Y %%H:%%M"
+
+msgid "File changes: sudo snapper -c root status %s..%s"
+msgstr "Zmiany w plikach: sudo snapper -c root status %s..%s"
+
+msgid "ERROR: %s"
+msgstr "BŁĄD: %s"
+
+msgid "%%A, %%F, %%H:%%M"
+msgstr "%%A, %%-d %%B %%Y, %%H:%%M"
+
+msgid "sweep: %s, line %s: %s must be a number"
+msgstr "sweep: %s, wiersz %s: %s musi być liczbą"
+
+msgid "sweep: %s, line %s: BINARKA_GITHUB is COMMAND OWNER/REPO PATTERN"
+msgstr "sweep: %s, wiersz %s: BINARKA_GITHUB to POLECENIE WŁAŚCICIEL/REPO WZORZEC"
+
+msgid "sweep: %s, line %s: unknown key or no = sign: %s"
+msgstr "sweep: %s, wiersz %s: nieznany klucz albo brak znaku =: %s"
+
+msgid ": no file, default values"
+msgstr ": brak pliku, wartości domyślne"
+
+msgid "%s/.blokada is a symlink or cannot be created, stopping"
+msgstr "%s/.blokada to dowiązanie albo nie da się jej założyć, przerywam"
+
+msgid "%d cycle"
+msgid_plural "%d cycles"
+msgstr[0] "%d cykl"
+msgstr[1] "%d cykle"
+msgstr[2] "%d cykli"
+
+msgid "%d error, list in the panel above"
+msgid_plural "%d errors, list in the panel above"
+msgstr[0] "%d błąd, lista w panelu wyżej"
+msgstr[1] "%d błędy, lista w panelu wyżej"
+msgstr[2] "%d błędów, lista w panelu wyżej"
+
+msgid "plugin %s: no NAZWA, or no wtyczka_* functions and ZNANE_PLIKI"
+msgstr "wtyczka %s: brak NAZWA albo funkcji wtyczka_* i ZNANE_PLIKI"
+
+msgid "%s (version check)"
+msgstr "%s (sprawdzenie wersji)"
+
+msgid "%s (update to %s)"
+msgstr "%s (aktualizacja do %s)"
+
+msgid "%s, up to date"
+msgstr "%s, aktualny"
+
+msgid "%s (checked in step 1)."
+msgstr "%s (sprawdzony w kroku 1)."
+
+msgid "version check failed."
+msgstr "nie udało się sprawdzić wersji."
+
+msgid "up to date (%s)."
+msgstr "aktualny (%s)."
+
+msgid "version %s available (installed %s), a full sweep run will install it."
+msgstr "dostępna wersja %s (zainstalowana %s), zainstaluje ją pełny przebieg sweep."
+
+msgid "download failed or the checksum does not match."
+msgstr "pobranie się nie udało albo suma kontrolna się nie zgadza."
+
+msgid "version %s available (installed %s) in /usr/local/go."
+msgstr "dostępna wersja %s (zainstalowana %s) w /usr/local/go."
+
+msgid "Download: %s"
+msgstr "Pobierz: %s"
+
+msgid "packages in %s do not work under %s."
+msgstr "pakiety w %s nie działają pod %s."
+
+msgid "Move programs to uv tool install, libraries: python3 -m pip install --user NAME"
+msgstr "Programy przenieś do uv tool install, biblioteki: python3 -m pip install --user NAZWA"
+
+msgid "extra toolchains (%s); remove unneeded ones: rustup toolchain uninstall NAME"
+msgstr "dodatkowe toolchainy (%s); usuń zbędne: rustup toolchain uninstall NAZWA"
+
+msgid "release check failed."
+msgstr "nie udało się sprawdzić wydań."
+
+msgid "version %s is out (you have %s)."
+msgstr "wyszła wersja %s (masz %s)."
+
+msgid "%s is the latest release."
+msgstr "%s to najnowsze wydanie."
+
+msgid "the Fedora metalink does not respond, metadata freshness not checked"
+msgstr "metalink Fedory nie odpowiada, nie sprawdzam świeżości metadanych"
+
+msgid "Fedora metadata"
+msgstr "metadane Fedory"
+
+msgid "current on attempt %s"
+msgstr "aktualne za %s. podejściem"
+
+msgid "updates repository metadata older than the current Fedora release after 3 attempts; updates may be incomplete"
+msgstr "metadane repozytorium updates po 3 próbach starsze niż bieżące wydanie Fedory; aktualizacje mogą być niepełne"
+
+msgid "(no network or Flathub does not respond)"
+msgstr "(brak sieci albo Flathub nie odpowiada)"
+
+msgid "flatpak not checked"
+msgstr "flatpak niesprawdzony"
+
+msgid "No updates."
+msgstr "Brak aktualizacji."
+
+msgid "flatpak unchanged"
+msgstr "flatpak bez zmian"
+
+msgid "battery %s%% without a charger: steps 1 and 3 skipped, plug in the charger and run again"
+msgstr "bateria %s%% bez zasilacza: kroki 1 i 3 pominięte, podłącz zasilacz i uruchom ponownie"
+
+msgid "skipped, battery %s%% without a charger"
+msgstr "pominięty, bateria %s%% bez zasilacza"
+
+msgid "The snapshot was not created, stopping before dnf."
+msgstr "Migawka nie powstała, przerywam przed dnf."
+
+msgid "pre snapshot no. %s"
+msgstr "migawka pre nr %s"
+
+msgid "no snapshots: no snapper with a root configuration"
+msgstr "bez migawek: brak snappera z konfiguracją root"
+
+msgid "prepared offline, a reboot will install it (sudo dnf offline reboot)"
+msgstr "przygotowane offline, zainstaluje restart (sudo dnf offline reboot)"
+
+msgid "(error or refusal, details in /var/log/dnf5.log)"
+msgstr "(błąd albo odmowa, szczegóły w /var/log/dnf5.log)"
+
+msgid "dnf offline not prepared"
+msgstr "dnf offline nieprzygotowane"
+
+msgid "transaction %s"
+msgstr "transakcja %s"
+
+msgid "dnf unchanged"
+msgstr "dnf bez zmian"
+
+msgid "(code %s; the same after refusing the installation)"
+msgstr "(kod %s; to samo po odmowie instalacji)"
+
+msgid "Step time: %s"
+msgstr "Czas kroku: %s"
+
+msgid "plugins from %s skipped: root does not load code from ~"
+msgstr "wtyczki z %s pominięte: root nie wczytuje kodu z ~"
+
+msgid "Nothing to do: %s up to date."
+msgstr "Nic do zrobienia: %s aktualne."
+
+msgid "%d update"
+msgid_plural "%d updates"
+msgstr[0] "%d aktualizacja"
+msgstr[1] "%d aktualizacje"
+msgstr[2] "%d aktualizacji"
+
+msgid "%d package"
+msgid_plural "%d packages"
+msgstr[0] "%d pakiet"
+msgstr[1] "%d pakiety"
+msgstr[2] "%d pakietów"
+
+msgid "%d update, list in step 4"
+msgid_plural "%d updates, list in step 4"
+msgstr[0] "%d aktualizacja, lista w kroku 4"
+msgstr[1] "%d aktualizacje, lista w kroku 4"
+msgstr[2] "%d aktualizacji, lista w kroku 4"
+
+msgid "%s (details in the log)"
+msgstr "%s (szczegóły w logu)"
+
+msgid "%s changed, list in the log"
+msgstr "%s zmienionych, lista w logu"
+
+msgid "unchanged"
+msgstr "bez zmian"
+
+msgid "npm outdated: output is not JSON"
+msgstr "npm outdated: wynik nie jest JSON-em"
+
+msgid "(no network or npm registry)"
+msgstr "(brak sieci albo rejestru npm)"
+
+msgid "global packages are up to date"
+msgstr "globalne pakiety są aktualne"
+
+msgid "some cargo tools were not checked"
+msgstr "nie sprawdzono części narzędzi cargo"
+
+msgid "tools are up to date"
+msgstr "narzędzia są aktualne"
+
+msgid "old version"
+msgstr "stara wersja"
+
+msgid "update attempt failed (%s)"
+msgstr "próba aktualizacji się nie udała (%s)"
+
+msgid "packages are up to date"
+msgstr "pakiety są aktualne"
+
+msgid "(details: python3 -m pip check)"
+msgstr "(szczegóły: python3 -m pip check)"
+
+msgid "restoring compatible versions: %s"
+msgstr "przywracam zgodne wersje: %s"
+
+msgid "after the update (python3 -m pip check)"
+msgstr "po aktualizacji (python3 -m pip check)"
+
+msgid "(GitHub release without a file or checksum)"
+msgstr "(wydanie na GitHubie bez pliku albo sumy)"
+
+msgid "(download or SHA-256 checksum)"
+msgstr "(pobranie albo suma SHA-256)"
+
+msgid "(GitHub attestation does not match or is unavailable)"
+msgstr "(atestacja GitHuba niezgodna albo niedostępna)"
+
+msgid "(replacing %s)"
+msgstr "(podmiana %s)"
+
+msgid "all up to date"
+msgstr "wszystkie aktualne"
+
+msgid "errors during the update, the next run will try again"
+msgstr "błędy przy aktualizacji, następny przebieg spróbuje ponownie"
+
+msgid "%%F, %%H:%%M"
+msgstr "%%d.%%m o %%H:%%M"
+
+msgid "skipped: checked %s (right away: sweep --all)"
+msgstr "pominięte: sprawdzone %s (od razu: sweep --wszystko)"
+
+msgid "checked %s, skipped this time"
+msgstr "sprawdzone %s, tym razem pominięte"
+
+msgid "%d change"
+msgid_plural "%d changes"
+msgstr[0] "%d zmiana"
+msgstr[1] "%d zmiany"
+msgstr[2] "%d zmian"
+
+msgid "removed %s"
+msgstr "usunięto %s"
+
+msgid "docker is not running, skipping (a query would start it together with the containers)"
+msgstr "docker nie działa, pomijam (zapytanie uruchomiłoby go razem z kontenerami)"
+
+msgid "removed %s (%s)"
+msgstr "usunięto %s (%s)"
+
+msgid ", %s younger ones stay"
+msgstr ", młodszych zostaje %s"
+
+msgid "anonymous volumes older than %s days: %s"
+msgstr "wolumeny anonimowe starsze niż %s dni: %s"
+
+msgid "build cache older than %s days:"
+msgstr "cache budowania starszy niż %s dni:"
+
+msgid "freed"
+msgstr "zwolniono"
+
+msgid "previous version after a self-update"
+msgstr "poprzednia wersja po samoaktualizacji"
+
+msgid "Python from uv"
+msgstr "Python z uv"
+
+msgid "old patch releases: %s"
+msgstr "stare łatki: %s"
+
+msgid "sweep copies"
+msgstr "kopie sweep"
+
+msgid "GPG keys"
+msgstr "klucze GPG"
+
+msgid "disabled repository without packages"
+msgstr "wyłączone repozytorium bez pakietów"
+
+msgid "empty directory"
+msgstr "pusty katalog"
+
+msgid "git cannot read the repo, check by hand"
+msgstr "git nie czyta repo, sprawdź ręcznie"
+
+msgid "git status does not work, check by hand"
+msgstr "git status nie działa, sprawdź ręcznie"
+
+msgid "detached HEAD from the last 2 days"
+msgstr "odłączony HEAD z ostatnich 2 dni"
+
+msgid "commits on the remote"
+msgstr "commity na remote"
+
+msgid "commits only local"
+msgstr "commity tylko lokalnie"
+
+msgid "PR state unknown"
+msgstr "stan PR nieznany"
+
+msgid "%s merged"
+msgstr "%s scalony"
+
+msgid ", but HEAD differs from the PR"
+msgstr ", ale HEAD inny niż w PR"
+
+msgid "no PR"
+msgstr "bez PR"
+
+msgid "post snapshot no. %s"
+msgstr "migawka post nr %s"
+
+msgid "post snapshot"
+msgstr "migawka post"
+
+msgid "nothing unneeded"
+msgstr "nic zbędnego"
+
+msgid "nothing unused"
+msgstr "nic nieużywanego"
+
+msgid "system journal, crash dumps and thumbnails older than 2 weeks"
+msgstr "dziennik systemowy, zrzuty awarii i miniatury starsze niż 2 tygodnie"
+
+msgid "system journal"
+msgstr "dziennik systemowy"
+
+msgid "%s older than 2 weeks"
+msgstr "%s starszego niż 2 tygodnie"
+
+msgid "nothing older than 2 weeks"
+msgstr "nic starszego niż 2 tygodnie"
+
+msgid "crash dumps"
+msgstr "zrzuty awarii"
+
+msgid "thumbnails"
+msgstr "miniatury"
+
+msgid "entries older than 30 days"
+msgstr "wpisy starsze niż 30 dni"
+
+msgid "pip cache"
+msgstr "cache pip"
+
+msgid "old program versions"
+msgstr "stare wersje programów"
+
+msgid "hygiene: leftovers without a program and unchanged for %s days"
+msgstr "higiena: pozostałości bez programu i bez zmian od %s dni"
+
+msgid "old cache and dead links removed (%s)"
+msgstr "usunięty stary cache i martwe linki (%s)"
+
+msgid "no leftovers unused for %s days"
+msgstr "brak pozostałości nieużywanych od %s dni"
+
+msgid "anonymous volumes after tests and old build cache"
+msgstr "anonimowe wolumeny po testach i stary cache budowania"
+
+msgid "freed %s"
+msgstr "zwolnione %s"
+
+msgid " (df shows it after the snapshots expire)"
+msgstr " (df pokaże je po wygaśnięciu migawek)"
+
+msgid "nothing to remove"
+msgstr "nic do usunięcia"
+
+msgid "no program %s"
+msgstr "brak programu %s"
+
+msgid "flatpak uninstalled"
+msgstr "flatpak odinstalowany"
+
+msgid "rpm or flatpak gave no program list, skipping program data"
+msgstr "rpm albo flatpak nie podał listy programów, pomijam dane po programach"
+
+msgid "%s, unchanged for %s days"
+msgstr "%s, bez zmian od %s dni"
+
+msgid "old copy, unchanged for %s days"
+msgstr "stara kopia, bez zmian od %s dni"
+
+msgid "cache unused for %s days"
+msgstr "cache bez użycia od %s dni"
+
+msgid "quarantine %s"
+msgstr "kwarantanna %s"
+
+msgid "link to %s"
+msgstr "link do %s"
+
+msgid "a missing file"
+msgstr "nieistniejącego pliku"
+
+msgid "leftovers"
+msgstr "pozostałości"
+
+msgid "none unused for %s days"
+msgstr "brak nieużywanych od %s dni"
+
+msgid "quarantine"
+msgstr "kwarantanna"
+
+msgid "The quarantine is empty."
+msgstr "Kwarantanna jest pusta."
+
+msgid "Quarantine"
+msgstr "Kwarantanna"
+
+msgid "goes away %s"
+msgstr "znika %s"
+
+msgid "%%F"
+msgstr "%%d.%%m.%%Y"
+
+msgid "Restore: sweep --restore ~/PATH"
+msgstr "Przywrócenie: sweep --przywroc ~/ŚCIEŻKA"
+
+msgid "Not in quarantine: %s (list: sweep --quarantine)"
+msgstr "Nie ma w kwarantannie: %s (lista: sweep --kwarantanna)"
+
+msgid "%s already exists, not overwriting."
+msgstr "Na miejscu jest już %s, nie nadpisuję."
+
+msgid "Restored %s"
+msgstr "Przywrócono %s"
+
+msgid "%d oldest copy, 5 stay"
+msgid_plural "%d oldest copies, 5 stay"
+msgstr[0] "%d najstarsza kopia, zostaje 5"
+msgstr[1] "%d najstarsze kopie, zostaje 5"
+msgstr[2] "%d najstarszych kopii, zostaje 5"
+
+msgid "%d key without a repository"
+msgid_plural "%d keys without a repository"
+msgstr[0] "%d klucz bez repozytorium"
+msgstr[1] "%d klucze bez repozytorium"
+msgstr[2] "%d kluczy bez repozytorium"
+
+msgid "%d uncommitted change"
+msgid_plural "%d uncommitted changes"
+msgstr[0] "%d niezacommitowana zmiana"
+msgstr[1] "%d niezacommitowane zmiany"
+msgstr[2] "%d niezacommitowanych zmian"
+
+msgid "%d merged directory (%s)"
+msgid_plural "%d merged directories (%s)"
+msgstr[0] "%d scalony katalog (%s)"
+msgstr[1] "%d scalone katalogi (%s)"
+msgstr[2] "%d scalonych katalogów (%s)"
+
+msgid "%d package without dependents"
+msgid_plural "%d packages without dependents"
+msgstr[0] "%d pakiet bez zależności"
+msgstr[1] "%d pakiety bez zależności"
+msgstr[2] "%d pakietów bez zależności"
+
+msgid "%d unused package"
+msgid_plural "%d unused packages"
+msgstr[0] "%d nieużywany pakiet"
+msgstr[1] "%d nieużywane pakiety"
+msgstr[2] "%d nieużywanych pakietów"
+
+msgid "%d file older than 2 weeks"
+msgid_plural "%d files older than 2 weeks"
+msgstr[0] "%d plik starszych niż 2 tygodnie"
+msgstr[1] "%d pliki starszych niż 2 tygodnie"
+msgstr[2] "%d plików starszych niż 2 tygodnie"
+
+msgid "%d file not viewed for 30 days"
+msgid_plural "%d files not viewed for 30 days"
+msgstr[0] "%d plik nieoglądanych od 30 dni"
+msgstr[1] "%d pliki nieoglądanych od 30 dni"
+msgstr[2] "%d plików nieoglądanych od 30 dni"
+
+msgid "%d file unused for 30 days"
+msgid_plural "%d files unused for 30 days"
+msgstr[0] "%d plik nieużywanych od 30 dni"
+msgstr[1] "%d pliki nieużywanych od 30 dni"
+msgstr[2] "%d plików nieużywanych od 30 dni"
+
+msgid "%d item to quarantine (%s), sweep --quarantine"
+msgid_plural "%d items to quarantine (%s), sweep --quarantine"
+msgstr[0] "%d pozycja do kwarantanny (%s), sweep --kwarantanna"
+msgstr[1] "%d pozycje do kwarantanny (%s), sweep --kwarantanna"
+msgstr[2] "%d pozycji do kwarantanny (%s), sweep --kwarantanna"
+
+msgid "%d day older than %s days removed for good"
+msgid_plural "%d days older than %s days removed for good"
+msgstr[0] "%d dzień starsze niż %s dni usunięte na dobre"
+msgstr[1] "%d dni starsze niż %s dni usunięte na dobre"
+msgstr[2] "%d dni starsze niż %s dni usunięte na dobre"
+
+msgid "%%m-%%d"
+msgstr "%%d.%%m"
+
+msgid "%s, step 4"
+msgstr "%s, krok 4"
+
+msgid "stopped, skipping"
+msgstr "zatrzymany, pomijam"
+
+msgid "images"
+msgstr "obrazy"
+
+msgid "containers"
+msgstr "kontenery"
+
+msgid "volumes"
+msgstr "wolumeny"
+
+msgid "build cache"
+msgstr "cache budowania"
+
+msgid "reclaimable"
+msgstr "do odzyskania"
+
+msgid "SMART test"
+msgstr "test SMART"
+
+msgid "unknown"
+msgstr "nieznany"
+
+msgid "wear"
+msgstr "zużycie"
+
+msgid "media errors"
+msgstr "błędy nośnika"
+
+msgid "critical warning"
+msgstr "ostrzeżenie krytyczne"
+
+msgid "SMART test failed, back up the data before anything else"
+msgstr "SMART nie przeszedł testu, kopia danych przed wszystkim innym"
+
+msgid "time to plan a replacement"
+msgstr "czas planować wymianę"
+
+msgid "no write, read or checksum errors"
+msgstr "brak błędów zapisu, odczytu i sum kontrolnych"
+
+msgid "write, read or checksum errors:"
+msgstr "błędy zapisu, odczytu albo sum kontrolnych:"
+
+msgid "no result, check btrfs-scrub.timer"
+msgstr "brak wyniku, sprawdź btrfs-scrub.timer"
+
+msgid "from %s found errors: %s"
+msgstr "z %s znalazł błędy: %s"
+
+msgid "%s days ago, check btrfs-scrub.timer"
+msgstr "sprzed %s dni, sprawdź btrfs-scrub.timer"
+
+msgid "%s, no errors"
+msgstr "%s, bez błędów"
+
+msgid "Restart needed:"
+msgstr "Czy potrzebny restart:"
+
+msgid "dnf cache incomplete, downloading metadata: %s"
+msgstr "cache dnf niepełny, pobieram metadane: %s"
+
+msgid "not needed"
+msgstr "niepotrzebny"
+
+msgid "YES, updated since boot:"
+msgstr "TAK, od startu zaktualizowano:"
+
+msgid "needed, new kernel %s"
+msgstr "potrzebny, nowe jądro %s"
+
+msgid "needed: %s"
+msgstr "potrzebny: %s"
+
+msgid "Check failed:"
+msgstr "Nie udało się sprawdzić:"
+
+msgid "check failed"
+msgstr "nie udało się sprawdzić"
+
+msgid "no module %s for kernel %s, before restarting: %s"
+msgstr "brak modułu %s dla jądra %s, przed restartem: %s"
+
+msgid "Services running on old libraries:"
+msgstr "Usługi działające na starych bibliotekach:"
+
+msgid "(reboot only)"
+msgstr "(tylko reboot)"
+
+msgid "(logging out refreshes the GNOME session, gdm itself the next reboot; restarting gdm.service closes the session)"
+msgstr "(sesję GNOME odświeży wylogowanie, samo gdm najbliższy reboot; restart gdm.service zamknie sesję)"
+
+msgid "Backup (restic):"
+msgstr "Kopia zapasowa (restic):"
+
+msgid "No backup-restic service, backups not checked."
+msgstr "Brak usługi backup-restic, kopii nie sprawdzam."
+
+msgid "no backup-restic service, not checked"
+msgstr "brak usługi backup-restic, nie sprawdzam"
+
+msgid "the journal has no trace of a successful backup (check: backup-restic snapshots)"
+msgstr "dziennik nie ma śladu udanej kopii (sprawdź: backup-restic snapshots)"
+
+msgid "no trace in the journal"
+msgstr "brak śladu w dzienniku"
+
+msgid "Last: %s, %s h ago, code %s"
+msgstr "Ostatnia: %s, %s h temu, kod %s"
+
+msgid "is disabled, backups do not run by themselves"
+msgstr "jest wyłączony, kopie nie powstają same"
+
+msgid "Repository check: not yet (restic check on Sunday after the backup)"
+msgstr "Sprawdzenie repozytorium: jeszcze nie było (restic check w niedzielę po kopii)"
+
+msgid "Repository check: %s, code %s"
+msgstr "Sprawdzenie repozytorium: %s, kod %s"
+
+msgid "reported an error:"
+msgstr "zgłosił błąd:"
+
+msgid "last repository check %s days ago:"
+msgstr "ostatnie sprawdzenie repozytorium sprzed %s dni:"
+
+msgid "last backup more than 2 days ago:"
+msgstr "ostatnia kopia sprzed ponad 2 dni:"
+
+msgid "%s h ago"
+msgstr "%s h temu"
+
+msgid "ended with code %s"
+msgstr "zakończył się kodem %s"
+
+msgid "disabled, step 4"
+msgstr "wyłączony, krok 4"
+
+msgid "reported an error, step 4"
+msgstr "zgłosił błąd, krok 4"
+
+msgid "%s days ago, step 4"
+msgstr "sprzed %s dni, krok 4"
+
+msgid "no snapper with a root configuration, updates run without snapshots to roll back (snapper -c root create-config /)"
+msgstr "brak snappera z konfiguracją root, aktualizacje idą bez migawek do cofnięcia (snapper -c root create-config /)"
+
+msgid "snapper showed no snapshots (sudo snapper -c root list)"
+msgstr "snapper nie pokazał żadnej migawki (sudo snapper -c root list)"
+
+msgid "Snapshots:"
+msgstr "Migawki:"
+
+msgid "from"
+msgstr "z"
+
+msgid "last"
+msgstr "ostatnia"
+
+msgid "sweep pair"
+msgstr "para sweep"
+
+msgid "last sweep pair"
+msgstr "ostatnia para sweep"
+
+msgid "dnf does not take pre/post snapshots (no %s)"
+msgstr "dnf nie robi migawek pre/post (brak %s)"
+
+msgid "Mode: %s"
+msgstr "Tryb: %s"
+
+msgid "SELinux in %s mode, does not protect the system"
+msgstr "SELinux w trybie %s, nie chroni systemu"
+
+msgid "an unknown"
+msgstr "nieznanym"
+
+msgid "Denials from the last day: none"
+msgstr "Odmowy z doby: brak"
+
+msgid "Denials from the last day: %s, all known cases (list in the log)"
+msgstr "Odmowy z doby: %s, wszystkie ze znanych przypadków (lista w logu)"
+
+msgid "Denials from the last day (process, target type):"
+msgstr "Odmowy z doby (proces, typ celu):"
+
+msgid "denials outside known cases, details: %s"
+msgstr "odmowy spoza znanych przypadków, szczegóły: %s"
+
+msgid "Firewall and security fixes:"
+msgstr "Zapora i poprawki bezpieczeństwa:"
+
+msgid "is running, default zone %s"
+msgstr "działa, strefa domyślna %s"
+
+msgid "is not running"
+msgstr "nie działa"
+
+msgid "security fix check failed (dnf -C updateinfo, code %s)"
+msgstr "nie udało się sprawdzić poprawek bezpieczeństwa (dnf -C updateinfo, kod %s)"
+
+msgid "Security fixes: installed, the kernel takes effect after a restart"
+msgstr "Poprawki bezpieczeństwa: zainstalowane, jądro zadziała po restarcie"
+
+msgid "Security fixes: all installed"
+msgstr "Poprawki bezpieczeństwa: wszystkie zainstalowane"
+
+msgid "Platform:"
+msgstr "Platforma:"
+
+msgid "gave no HSI level"
+msgstr "nie podał poziomu HSI"
+
+msgid "platform security level changed from %s to %s (fwupdmgr security)"
+msgstr "poziom bezpieczeństwa platformy zmienił się z %s na %s (fwupdmgr security)"
+
+msgid "%s, unchanged"
+msgstr "%s, bez zmian"
+
+msgid "backup"
+msgstr "kopia"
+
+msgid "firewall"
+msgstr "zapora"
+
+msgid "restart"
+msgstr "restart"
+
+msgid "disks"
+msgstr "dyski"
+
+msgid "packages"
+msgstr "pakiety"
+
+msgid "dependencies"
+msgstr "zależności"
+
+msgid "network"
+msgstr "sieć"
+
+msgid "Failed services:"
+msgstr "Usługi z błędami:"
+
+msgid "failed"
+msgstr "z błędem"
+
+msgid "the service is gone, enough to run:"
+msgstr "usługi już nie ma, wystarczy:"
+
+msgid "Program crashes in 7 days:"
+msgstr "Awarie programów z 7 dni:"
+
+msgid "a series %%s, quiet since then"
+msgstr "seria %%s, od tamtej pory spokój"
+
+msgid "last %%s"
+msgstr "ostatnio %%s"
+
+msgid "%%s days with crashes"
+msgstr "%%s dni z awariami"
+
+msgid "in a container, "
+msgstr "w kontenerze, "
+
+msgid "crashes regularly: %s, details: coredumpctl info NAME"
+msgstr "pada regularnie: %s, szczegóły: coredumpctl info NAZWA"
+
+msgid "(crashes in a container concern the image, not the system; podman ps -a shows whether the container still exists)"
+msgstr "(awarie w kontenerze dotyczą obrazu, nie systemu; podman ps -a pokaże, czy kontener jeszcze istnieje)"
+
+msgid "System journal:"
+msgstr "Dziennik systemowy:"
+
+msgid "%%s (%%d%%%% of the lines from the last hour)"
+msgstr "%%s (%%d%%%% linii z ostatniej godziny)"
+
+msgid "the journal holds less than a week"
+msgstr "dziennik mieści mniej niż tydzień"
+
+msgid "the most is written by %s"
+msgstr "najwięcej pisze %s"
+
+msgid ".rpmnew and .rpmsave files in /etc (new configuration from a package, compare by hand):"
+msgstr "Pliki .rpmnew i .rpmsave w /etc (nowa konfiguracja od pakietu, porównaj ręcznie):"
+
+msgid "(merge them interactively: sudo rpmconf -a)"
+msgstr "(scalisz je interaktywnie: sudo rpmconf -a)"
+
+msgid "previously %s"
+msgstr "poprzednio %s"
+
+msgid "versions from updates will replace them"
+msgstr "zastąpią je wersje z updates"
+
+msgid "Disk space %s: %s of %s GB free (%s%% used)"
+msgstr "Miejsce na dysku %s: wolne %s z %s GB (%s%% zajęte)"
+
+msgid "less than 10%% of space left on %s"
+msgstr "na %s zostało mniej niż 10%% miejsca"
+
+msgid "Disk health:"
+msgstr "Zdrowie dysków:"
+
+msgid "Containers:"
+msgstr "Kontenery:"
+
+msgid "Package and library consistency:"
+msgstr "Spójność pakietów i bibliotek:"
+
+msgid "reports problems:"
+msgstr "zgłasza problemy:"
+
+msgid "dependencies complete"
+msgstr "zależności kompletne"
+
+msgid "did not work"
+msgstr "nie zadziałał"
+
+msgid "conflicts with packages:"
+msgstr "kłóci się z pakietami:"
+
+msgid "compatible with the system Python"
+msgstr "zgodny z systemowym Pythonem"
+
+msgid "global npm:"
+msgstr "npm globalne:"
+
+msgid "complete"
+msgstr "kompletne"
+
+msgid "binaries in ~ are missing libraries:"
+msgstr "binarkom w ~ brakuje bibliotek:"
+
+msgid "FILE"
+msgstr "PLIK"
+
+msgid "binaries in ~: all libraries in place"
+msgstr "binarki w ~: wszystkie biblioteki na miejscu"
+
+msgid "dnf, pip, npm and binaries consistent"
+msgstr "dnf, pip, npm i binarki spójne"
+
+msgid "Security and backups"
+msgstr "Bezpieczeństwo i kopie"
+
+msgid "System health"
+msgstr "Zdrowie systemu"
+
+msgid "Updates to do by hand"
+msgstr "Aktualizacje do zrobienia ręcznie"
+
+msgid "Check times: %s"
+msgstr "Czas sprawdzeń: %s"
+
+msgid "needed, new firmware (%d package)"
+msgid_plural "needed, new firmware (%d packages)"
+msgstr[0] "potrzebny, nowy firmware (%d pakiet)"
+msgstr[1] "potrzebny, nowy firmware (%d pakiety)"
+msgstr[2] "potrzebny, nowy firmware (%d pakietów)"
+
+msgid "needed: %s and %d other"
+msgid_plural "needed: %s and %d others"
+msgstr[0] "potrzebny: %s i %d inny"
+msgstr[1] "potrzebny: %s i %d inne"
+msgstr[2] "potrzebny: %s i %d innych"
+
+msgid "%d service; a restart refreshes all (list in the log)"
+msgid_plural "%d services; a restart refreshes all (list in the log)"
+msgstr[0] "%d usługa; wszystkie odświeży restart (lista w logu)"
+msgstr[1] "%d usługi; wszystkie odświeży restart (lista w logu)"
+msgstr[2] "%d usług; wszystkie odświeży restart (lista w logu)"
+
+msgid "%d security fix waiting (list: dnf updateinfo list --security)"
+msgid_plural "%d security fixes waiting (list: dnf updateinfo list --security)"
+msgstr[0] "czeka %d poprawka bezpieczeństwa (lista: dnf updateinfo list --security)"
+msgstr[1] "czeka %d poprawki bezpieczeństwa (lista: dnf updateinfo list --security)"
+msgstr[2] "czeka %d poprawek bezpieczeństwa (lista: dnf updateinfo list --security)"
+
+msgid "%d security fix waiting, step 4"
+msgid_plural "%d security fixes waiting, step 4"
+msgstr[0] "czeka %d poprawka bezpieczeństwa, krok 4"
+msgstr[1] "czeka %d poprawki bezpieczeństwa, krok 4"
+msgstr[2] "czeka %d poprawek bezpieczeństwa, krok 4"
+
+msgid "%s on disk, history from %d day"
+msgid_plural "%s on disk, history from %d days"
+msgstr[0] "%s na dysku, historia z %d dnia"
+msgstr[1] "%s na dysku, historia z %d dni"
+msgstr[2] "%s na dysku, historia z %d dni"
+
+msgid "%d package from updates-testing from before the repo was disabled"
+msgid_plural "%d packages from updates-testing from before the repo was disabled"
+msgstr[0] "%d pakiet z updates-testing sprzed wyłączenia repo"
+msgstr[1] "%d pakiety z updates-testing sprzed wyłączenia repo"
+msgstr[2] "%d pakietów z updates-testing sprzed wyłączenia repo"
+
+msgid "%d problem, step 4"
+msgid_plural "%d problems, step 4"
+msgstr[0] "%d problem, krok 4"
+msgstr[1] "%d problemy, krok 4"
+msgstr[2] "%d problemów, krok 4"
+
+msgid "the Wi-Fi network went out of range"
+msgstr "sieć Wi-Fi zniknęła z zasięgu"
+
+msgid "the access point disconnected the laptop"
+msgstr "punkt dostępowy rozłączył laptop"
+
+msgid "failed to connect to Wi-Fi"
+msgstr "nieudane łączenie z Wi-Fi"
+
+msgid "no Wi-Fi password"
+msgstr "brak hasła Wi-Fi"
+
+msgid "cable unplugged"
+msgstr "kabel odłączony"
+
+msgid "system start, interface not yet managed by NetworkManager"
+msgstr "start systemu, interfejs jeszcze bez NetworkManagera"
+
+msgid "no address from DHCP"
+msgstr "brak adresu z DHCP"
+
+msgid "other reason"
+msgstr "inny powód"
+
+msgid "no active Wi-Fi or wired connection"
+msgstr "brak aktywnego połączenia Wi-Fi ani kablowego"
+
+msgid "channel %s, signal %s%%, %s dBm, radio link %s Mb/s, access point %s"
+msgstr "kanał %s, sygnał %s%%, %s dBm, łącze radiowe %s Mb/s, punkt dostępowy %s"
+
+msgid "signal %s%%"
+msgstr "sygnał %s%%"
+
+msgid "weak Wi-Fi signal (%s%%): the laptop is far from the access point or behind a wall"
+msgstr "słaby sygnał Wi-Fi (%s%%): laptop daleko od punktu dostępowego albo za ścianą"
+
+msgid "%s: a slower band, usually a sign of weak 5 GHz coverage"
+msgstr "%s: wolniejsze pasmo, zwykle znak słabego zasięgu 5 GHz"
+
+msgid "mobile internet"
+msgstr "internet komórkowy"
+
+msgid "the cable negotiated only %s Mb/s: check the cable, the adapter or the switch port"
+msgstr "kabel wynegocjował tylko %s Mb/s: sprawdź kabel, przejściówkę albo port w switchu"
+
+msgid "Connection: %s (%s)"
+msgstr "Połączenie: %s (%s)"
+
+msgid "Address: %s, router %s"
+msgstr "Adres: %s, router %s"
+
+msgid "no IPv4"
+msgstr "brak IPv4"
+
+msgid "running"
+msgstr "działa"
+
+msgid "stopped"
+msgstr "zatrzymany"
+
+msgid "needs login"
+msgstr "wymaga logowania"
+
+msgid "Cloudflare test server"
+msgstr "serwer testu Cloudflare"
+
+msgid "could not determine the public address"
+msgstr "nie udało się ustalić publicznego adresu"
+
+msgid "NetworkManager sees a login portal (hotel, train): open the browser"
+msgstr "NetworkManager widzi portal logowania (hotel, pociąg): otwórz przeglądarkę"
+
+msgid "limited connectivity: the local network works, the internet does not"
+msgstr "łączność ograniczona: sieć lokalna działa, internet nie"
+
+msgid "no connectivity according to NetworkManager"
+msgstr "brak łączności według NetworkManagera"
+
+msgid "Ping to the router: %s ms, jitter %s ms, loss %s%%"
+msgstr "Ping do routera: %s ms, jitter %s ms, strata %s%%"
+
+msgid "Ping to %s: %s ms, jitter %s ms, loss %s%%"
+msgstr "Ping do %s: %s ms, jitter %s ms, strata %s%%"
+
+msgid "the router loses %s%% of packets: a problem in the home network (Wi-Fi coverage, access point, cable)"
+msgstr "router gubi %s%% pakietów: problem w sieci domowej (zasięg Wi-Fi, punkt dostępowy, kabel)"
+
+msgid "%s%% of packets get lost beyond the router: a problem on the provider side"
+msgstr "%s%% pakietów ginie za routerem: problem po stronie operatora"
+
+msgid "the router answers after %s ms: Wi-Fi disturbed or overloaded"
+msgstr "router odpowiada po %s ms: Wi-Fi zakłócone albo przeciążone"
+
+msgid "jitter %s ms: video calls may break up"
+msgstr "jitter %s ms: rozmowy wideo mogą się rwać"
+
+msgid "latency to the internet %s ms (mobile network, weak coverage?)"
+msgstr "opóźnienie do internetu %s ms (sieć komórkowa, słaby zasięg?)"
+
+msgid "latency to the internet %s ms"
+msgstr "opóźnienie do internetu %s ms"
+
+msgid "DNS query bypassing the cache: %s ms"
+msgstr "Zapytanie DNS z pominięciem cache: %s ms"
+
+msgid "DNS answers slowly (%s ms)"
+msgstr "DNS odpowiada wolno (%s ms)"
+
+msgid "DNS did not resolve %s"
+msgstr "DNS nie rozwiązał %s"
+
+msgid "full packets get through"
+msgstr "pełne pakiety przechodzą"
+
+msgid "packets with MTU %s do not get through (PMTU black hole, pages may hang): lower the MTU of connection %s"
+msgstr "pakiety o MTU %s nie przechodzą (dziura PMTU, strony mogą wisieć): obniż MTU połączenia %s"
+
+msgid "Speed: skipped (--no-speed)"
+msgstr "Prędkość: pominięta (--bez-predkosci)"
+
+msgid "Speed: skipped, metered connection (e.g. a phone hotspot)"
+msgstr "Prędkość: pominięta, połączenie taryfowe (np. hotspot z telefonu)"
+
+msgid "Speed: download %s Mb/s, upload %s Mb/s"
+msgstr "Prędkość: pobieranie %s Mb/s, wysyłanie %s Mb/s"
+
+msgid "(typically %s Mb/s in this network)"
+msgstr "(typowo %s Mb/s w tej sieci)"
+
+msgid "(the norm for this network after 3 measurements)"
+msgstr "(norma dla tej sieci po 3 pomiarach)"
+
+msgid "the speed test failed (%s)"
+msgstr "test prędkości nie przeszedł (%s)"
+
+msgid "download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); check the cable and the port in the router or switch"
+msgstr "pobieranie %s Mb/s, drugi pomiar z rzędu ponad dwa razy wolniej niż zwykle (%s Mb/s); sprawdź kabel i port w routerze albo switchu"
+
+msgid "(download more than twice as slow as usual; a warning if the next measurement shows the same)"
+msgstr "(pobieranie ponad dwa razy wolniej niż zwykle; uwaga, jeśli następny pomiar też tak wyjdzie)"
+
+msgid "Connection drops in 7 days:"
+msgstr "Zerwania połączenia z 7 dni:"
+
+msgid "last %s"
+msgstr "ostatnio %s"
+
+msgid "the connection dropped this week:"
+msgstr "połączenie zrywało się w tym tygodniu:"
+
+msgid "(cable unplugs and system start do not count as failures)"
+msgstr "(odłączenia kabla i start systemu nie liczą się jako awaria)"
+
+msgid "Connection drops in 7 days: none"
+msgstr "Zerwania połączenia z 7 dni: brak"
+
+msgid "Periods without internet in 7 days (local network connected, internet not):"
+msgstr "Okresy bez internetu z 7 dni (sieć lokalna połączona, internet nie):"
+
+msgid "within 2 days the internet was gone for more than a minute (list above)"
+msgstr "w ciągu 2 dni internet znikał na dłużej niż minutę (lista wyżej)"
+
+msgid "Periods without internet in 7 days: none"
+msgstr "Okresy bez internetu z 7 dni: brak"
+
+msgid "Brief access point signal losses in 7 days (beacon loss): %s"
+msgstr "Chwilowe zaniki sygnału punktu dostępowego z 7 dni (beacon loss): %s"
+
+msgid "%d warning"
+msgid_plural "%d warnings"
+msgstr[0] "%d uwaga"
+msgstr[1] "%d uwagi"
+msgstr[2] "%d uwag"
+
+msgid "Evidence: %s"
+msgstr "Dowód: %s"
+
+msgid "How: %s"
+msgstr "Jak: %s"
+
+msgid "a longer bash history with timestamps"
+msgstr "dłuższa historia basha ze znacznikami czasu"
+
+msgid "file %s with %s and %s"
+msgstr "plik %s z %s i %s"
+
+msgid "remove data of uninstalled flatpaks"
+msgstr "usunąć dane po odinstalowanych flatpakach"
+
+msgid "disable the %s repository"
+msgstr "wyłączyć repozytorium %s"
+
+msgid "no installed package comes from it, and dnf downloads its metadata on every update"
+msgstr "żaden zainstalowany pakiet z niego nie pochodzi, a dnf pobiera jego metadane przy każdej aktualizacji"
+
+msgid "uninstall apps not started for %s days"
+msgstr "odinstalować aplikacje nieuruchamiane od %s dni"
+
+msgid "(list in step 5)"
+msgstr "(lista w kroku 5)"
+
+msgid "flatpak uninstall ID or sudo dnf remove PACKAGE; flatpak data stays in ~/.var/app"
+msgstr "flatpak uninstall ID albo sudo dnf remove PAKIET; dane flatpaka zostają w ~/.var/app"
+
+msgid "enable %s"
+msgstr "włączyć %s"
+
+msgid "the timer is disabled, and / is btrfs on NVMe"
+msgstr "timer jest wyłączony, a / to btrfs na NVMe"
+
+msgid "empty the trash"
+msgstr "opróżnić kosz"
+
+msgid "the trash takes %s GB"
+msgstr "kosz zajmuje %s GB"
+
+msgid "review %s"
+msgstr "przejrzeć %s"
+
+msgid "the directory takes %s GB"
+msgstr "katalog zajmuje %s GB"
+
+msgid "(step 6)"
+msgstr "(krok 6)"
+
+msgid "None. Nothing on this machine needs changes."
+msgstr "Brak. Na tej maszynie nic nie wymaga zmian."
+
+msgid "Apps not started for %s days:"
+msgstr "Aplikacje nieuruchamiane od %s dni:"
+
+msgid "None, you use all of them."
+msgstr "Brak, wszystkich używasz."
+
+msgid "not once since measuring began"
+msgstr "ani razu od początku pomiarów"
+
+msgid "last %%s days ago"
+msgstr "ostatnio %%s dni temu"
+
+msgid "Data of uninstalled flatpaks:"
+msgstr "Dane po odinstalowanych flatpakach:"
+
+msgid "Packages outside the repositories (nothing updates them):"
+msgstr "Pakiety spoza repozytoriów (nic ich nie aktualizuje):"
+
+msgid "None except those watched by sweep (%s)."
+msgstr "Brak poza pilnowanymi przez sweep (%s)."
+
+msgid "Programs in the home directory that nothing updates:"
+msgstr "Programy w katalogu domowym, których nic nie aktualizuje:"
+
+msgid "%s shadows %s from RPM %s"
+msgstr "%s przesłania %s z RPM %s"
+
+msgid "dead script, no module %s under %s"
+msgstr "martwy skrypt, brak modułu %s pod %s"
+
+msgid "binary without an update source (add BINARKA_GITHUB to the configuration or use uv tool)"
+msgstr "binarka bez źródła aktualizacji (dopisz BINARKA_GITHUB w konfiguracji albo użyj uv tool)"
+
+msgid "Repositories without installed packages:"
+msgstr "Repozytoria bez zainstalowanych pakietów:"
+
+msgid "Dangling links and shortcuts without a program:"
+msgstr "Wiszące linki i skróty bez programu:"
+
+msgid "link: %s"
+msgstr "link: %s"
+
+msgid "shortcut: %s (%s does not exist)"
+msgstr "skrót: %s (%s nie istnieje)"
+
+msgid "Git worktrees:"
+msgstr "Worktree gita:"
+
+msgid ", to be removed"
+msgstr ", do usunięcia"
+
+msgid "no branch"
+msgstr "bez gałęzi"
+
+msgid "%s in progress with an open PR/MR (list in the log)"
+msgstr "%s w toku z otwartym PR/MR (lista w logu)"
+
+msgid "Step 3 of a full sweep run removes the unneeded ones."
+msgstr "Zbędne usunie krok 3 pełnego przebiegu sweep."
+
+msgid "Largest caches:"
+msgstr "Największa pamięć podręczna:"
+
+msgid "Data of programs that are gone (new, not reviewed):"
+msgstr "Dane po programach, których nie ma (nowe, nieprzejrzane):"
+
+msgid "rpm or flatpak gave no program list, skipping."
+msgstr "rpm albo flatpak nie podał listy programów, pomijam."
+
+msgid "protected, by hand only"
+msgstr "chronione, tylko ręcznie"
+
+msgid "quarantine in the next full run"
+msgstr "kwarantanna w najbliższym pełnym przebiegu"
+
+msgid "Keeping it? Add the path to %s."
+msgstr "Zostawiasz? Dopisz ścieżkę do %s."
+
+msgid "Old copies of configuration files (over 30 days):"
+msgstr "Stare kopie plików konfiguracji (ponad 30 dni):"
+
+msgid "User services pointing to a missing program:"
+msgstr "Usługi użytkownika wskazujące na nieistniejący program:"
+
+msgid "no %s (%s)"
+msgstr "brak %s (%s)"
+
+msgid "GPG keys and repositories without use:"
+msgstr "Klucze GPG i repozytoria bez zastosowania:"
+
+msgid "Failed to load keys:%s; skipping keys."
+msgstr "Nie udało się wczytać kluczy:%s; pomijam klucze."
+
+msgid "Failed to read repository keys, skipping keys."
+msgstr "Nie udało się odczytać kluczy repozytoriów, pomijam klucze."
+
+msgid "key without a repository: %s"
+msgstr "klucz bez repozytorium: %s"
+
+msgid "Step 3 of a full run removes them (%s)."
+msgstr "Usunie je krok 3 pełnego przebiegu (%s)."
+
+msgid "disabled repository without packages: %s (step 3 removes it)"
+msgstr "wyłączone repozytorium bez pakietów: %s (usunie je krok 3)"
+
+msgid "empty directory %s (step 3 removes it)"
+msgstr "pusty katalog %s (usunie go krok 3)"
+
+msgid "Podman images without a container:"
+msgstr "Obrazy Podmana bez kontenera:"
+
+msgid "Removing one: podman rmi NAME:TAG"
+msgstr "Usunięcie jednego: podman rmi NAZWA:TAG"
+
+msgid "outside the repos: %s"
+msgstr "spoza repo: %s"
+
+msgid "worktrees in progress: %s"
+msgstr "worktree w toku: %s"
+
+msgid "unneeded keys or repositories"
+msgstr "zbędne klucze lub repozytoria"
+
+msgid "(step 5)"
+msgstr "(krok 5)"
+
+msgid "the history has %d line, limit %s, no dates; the Unused section cannot judge CLI tools"
+msgid_plural "the history has %d lines, limit %s, no dates; the Unused section cannot judge CLI tools"
+msgstr[0] "historia ma %d linię, limit %s, bez dat; sekcja Nieużywane nie oceni narzędzi CLI"
+msgstr[1] "historia ma %d linie, limit %s, bez dat; sekcja Nieużywane nie oceni narzędzi CLI"
+msgstr[2] "historia ma %d linii, limit %s, bez dat; sekcja Nieużywane nie oceni narzędzi CLI"
+
+msgid "%d directory in ~/.var/app without an app, %s in total"
+msgid_plural "%d directories in ~/.var/app without an app, %s in total"
+msgstr[0] "%d katalog w ~/.var/app bez aplikacji, razem %s"
+msgstr[1] "%d katalogi w ~/.var/app bez aplikacji, razem %s"
+msgstr[2] "%d katalogów w ~/.var/app bez aplikacji, razem %s"
+
+msgid "Collecting data since %s (%d day); the list appears after %s days."
+msgid_plural "Collecting data since %s (%d days); the list appears after %s days."
+msgstr[0] "Zbieram dane od %s (%d dzień); lista pojawi się po %s dniach."
+msgstr[1] "Zbieram dane od %s (%d dni); lista pojawi się po %s dniach."
+msgstr[2] "Zbieram dane od %s (%d dni); lista pojawi się po %s dniach."
+
+msgid "quarantine in %d day"
+msgid_plural "quarantine in %d days"
+msgstr[0] "kwarantanna za %d dzień"
+msgstr[1] "kwarantanna za %d dni"
+msgstr[2] "kwarantanna za %d dni"
+
+msgid "unchanged for %d day"
+msgid_plural "unchanged for %d days"
+msgstr[0] "bez zmian od %d dnia"
+msgstr[1] "bez zmian od %d dni"
+msgstr[2] "bez zmian od %d dni"
+
+msgid "%d unused app (%s)"
+msgid_plural "%d unused apps (%s)"
+msgstr[0] "%d aplikacja bez użycia (%s)"
+msgstr[1] "%d aplikacje bez użycia (%s)"
+msgstr[2] "%d aplikacji bez użycia (%s)"
+
+msgid "%d unneeded worktree"
+msgid_plural "%d unneeded worktrees"
+msgstr[0] "%d zbędny worktree"
+msgstr[1] "%d zbędne worktree"
+msgstr[2] "%d zbędnych worktree"
+
+msgid "%d directory left by programs"
+msgid_plural "%d directories left by programs"
+msgstr[0] "%d katalog po programach"
+msgstr[1] "%d katalogi po programach"
+msgstr[2] "%d katalogów po programach"
+
+msgid "%d program without updates"
+msgid_plural "%d programs without updates"
+msgstr[0] "%d program bez aktualizacji"
+msgstr[1] "%d programy bez aktualizacji"
+msgstr[2] "%d programów bez aktualizacji"
+
+msgid "%d old copy"
+msgid_plural "%d old copies"
+msgstr[0] "%d stara kopia"
+msgstr[1] "%d stare kopie"
+msgstr[2] "%d starych kopii"
+
+msgid "%d dead service"
+msgid_plural "%d dead services"
+msgstr[0] "%d martwa usługa"
+msgstr[1] "%d martwe usługi"
+msgstr[2] "%d martwych usług"
+
+msgid "%d Podman image"
+msgid_plural "%d Podman images"
+msgstr[0] "%d obraz Podmana"
+msgstr[1] "%d obrazy Podmana"
+msgstr[2] "%d obrazów Podmana"
+
+msgid "files of another owner, e.g. root from a container"
+msgstr "pliki innego właściciela, np. roota z kontenera"

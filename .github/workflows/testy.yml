@@ -1,0 +1,33 @@
+name: Testy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testy:
+    runs-on: ubuntu-latest
+    container:
+      image: registry.fedoraproject.org/fedora:latest
+      # testy/instalacja.sh uruchamia install.sh pod `unshare -r`.
+      options: --security-opt seccomp=unconfined
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Pakiety
+        # gettext do kompilacji i sprawdzania tłumaczeń, glibc-langpack-pl, bo gettext tłumaczy tylko
+        # przy zainstalowanym locale języka.
+        run: dnf -y install git python3 findutils procps-ng util-linux rpm shadow-utils flatpak ShellCheck gettext glibc-langpack-pl
+      - uses: actions/checkout@v4
+      - name: Shellcheck
+        run: shellcheck -S error sweep *.sh testy/*.sh wtyczki/*.sh
+      # Testy zakładają zwykłego użytkownika: pod rootem sweep odmawia pracy z kodem w /tmp.
+      - name: Testy
+        run: |
+          dnf -q makecache
+          useradd -m tester
+          cp -r . /home/tester/repo
+          chown -R tester: /home/tester/repo
+          runuser -u tester -- bash /home/tester/repo/testy/wszystkie.sh

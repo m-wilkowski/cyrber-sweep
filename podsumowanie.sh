@@ -1,0 +1,191 @@
+# sweep: podsumowanie przebiegu z logo Fedory (fastfetch) albo czystym tekstem.
+# Moduł wczytywany przez sweep; sam niczego nie uruchamia.
+# shellcheck shell=bash
+
+# Linie wyników w stałej kolejności, niezależnie od tego, który krok je zapisał.
+KOLEJNOSC_WYNIKOW="System Poprawki Narzędzia Sprzątanie Higiena Kopia Bezpieczeństwo Restart Zdrowie Zależności Sieć Do_ręcznej Nieużywane Propozycje Błędy"
+
+# Moduły zapisują etykietę jako klucz z KOLEJNOSC_WYNIKOW, a ekran i log dostają ją w języku interfejsu.
+etykieta() {
+    case $1 in
+        System) t System ;; Poprawki) t 'Security fixes' ;; Narzędzia) t Tools ;; Sprzątanie) t Cleanup ;;
+        Higiena) t Hygiene ;; Kopia) t Backup ;; Bezpieczeństwo) t Security ;; Restart) t Restart ;;
+        Zdrowie) t Health ;; Zależności) t Dependencies ;; Sieć) t Network ;; "Do ręcznej") t Manual ;;
+        Nieużywane) t Unused ;; Propozycje) t Suggestions ;; Błędy) t Errors ;; *) printf '%s' "$1" ;;
+    esac
+}
+
+posortowane_wyniki() {
+    local stan klucz reszta
+    awk -F'\t' -v kolejnosc="$KOLEJNOSC_WYNIKOW" '
+        BEGIN { n = split(kolejnosc, k, " "); for (i = 1; i <= n; i++) { gsub("_", " ", k[i]); poz[k[i]] = i } }
+        { print (($2 in poz) ? poz[$2] : 99) "\t" $0 }' "$PODSUMOWANIE" | sort -n -s -k1,1 | cut -f2- |
+        while IFS=$'\t' read -r stan klucz reszta; do printf '%s\t%s\t%s\n' "$stan" "$(etykieta "$klucz")" "$reszta"; done
+}
+
+# Obraz maszyny w pięciu liniach „etykieta<TAB>tekst”.
+obraz_maszyny() {
+    local wersja jadro gnome mesa cpu ram zajete uzyte calosc procent pasek bat siec
+    wersja=$(. /etc/os-release && echo "$VERSION_ID")
+    jadro=$(uname -r | cut -d- -f1)
+    gnome=$(gnome-shell --version 2>/dev/null | awk '{ print $3 }')
+    mesa=$(rpm -q --qf '%{VERSION}' mesa-dri-drivers.x86_64 2>/dev/null)
+    printf 'Fedora\t%s · %s %s%s%s\n' "$wersja" "$(t kernel)" "$jadro" "${gnome:+ · GNOME $gnome}" "${mesa:+ · Mesa $mesa}"
+
+    cpu=$(lscpu | sed -n 's/^Model name: *//p' | sed -E 's/^(AMD|Intel\(R\) Core\(TM\)) //; s/ w\/ .*//; s/ with .*//')
+    read -r ram zajete < <(free -b | awk '/^Mem:/ { print $2, $2 - $7 }')
+    printf '%s\t%s · RAM %s / %s GB\n' "$(t Hardware)" "$cpu" "$(gb "$zajete" 1)" "$(gb "$ram" 0)"
+
+    read -r uzyte calosc < <(df -B1 --output=used,size / | tail -1)
+    procent=$((uzyte * 100 / calosc))
+    pasek=$(awk -v p="$procent" 'BEGIN { z = int(p * 12 / 100 + 0.5); for (i = 0; i < 12; i++) printf (i < z ? "■" : "·") }')
+    printf '%s\t%s  %s / %s GB (%d%%)\n' "$(t Disk)" "$pasek" "$(gb "$uzyte" 0)" "$(gb "$calosc" 0)" "$procent"
+
+    bat=/sys/class/power_supply/BAT0
+    if [ -d "$bat" ]; then
+        printf '%s\t%s\n' "$(t Battery)" "$(awk -v c="$(cat $bat/capacity)" -v f="$(cat $bat/energy_full)" -v d="$(cat $bat/energy_full_design)" \
+            -v n="$(cat $bat/cycle_count)" -v p="$(cat $bat/charge_control_end_threshold 2>/dev/null || echo 100)" -v s="$(cat $bat/status)" \
+            -v przecinek="$PRZECINEK" -v laduje="$(t ', charging')" -v na_baterii="$(t ', on battery')" -v zdrowie="$(t health)" \
+            -v cykle="$(tn "$(cat $bat/cycle_count)" '%d cycle' '%d cycles' "$(cat $bat/cycle_count)")" '
+            BEGIN { z = sprintf("%.1f", f * 100 / d); sub(/\./, przecinek, z)
+                    stan = (s == "Charging" ? laduje : (s == "Discharging" ? na_baterii : ""))
+                    printf "%d%%%s · %s %s%% · %s%s", c, stan, zdrowie, z, cykle, (p < 100 ? " · limit " p "%" : "") }')"
+    fi
+
+    siec=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null |
+        while IFS=: read -r nazwa typ urz; do
+            case $typ in
+                *wireless*) echo "$nazwa, Wi-Fi"; break ;;
+                *ethernet*)
+                    if [ "$(basename "$(readlink "/sys/class/net/$urz/device/driver" 2>/dev/null)")" = ipheth ]; then
+                        echo "$nazwa, $(t 'iPhone over USB')"
+                    else
+                        echo "$nazwa, $(t cable)"
+                    fi
+                    break ;;
+            esac
+        done)
+    printf '%s\t%s\n' "$(t Network)" "${siec:-$(t 'no connection')}"
+}
+
+# Tekstowa wersja wyników: log, przekierowanie i terminal bez fastfetch. Kolumna ma 12 znaków,
+# a dłuższa etykieta („Bezpieczeństwo”, „Security fixes”) poszerza ją dla wszystkich wierszy.
+wyniki_tekstem() {
+    local stan etykieta tekst znak wyniki szer=12
+    wyniki=$(posortowane_wyniki)
+    # ${#etykieta} liczy znaki tylko w locale UTF-8; przy LANG=C „Bezpieczeństwo” miałoby 15.
+    local LC_ALL=C.UTF-8
+    while IFS=$'\t' read -r _ etykieta _; do [ ${#etykieta} -lt "$szer" ] || szer=$((${#etykieta} + 1)); done <<<"$wyniki"
+    while IFS=$'\t' read -r stan etykieta tekst _; do
+        case $stan in ok) znak="✓" ;; uwaga) znak="!" ;; blad) znak="✗" ;; *) znak="·" ;; esac
+        # printf liczy bajty, więc „Narzędzia” i „Sieć” wypadały o kolumnę w lewo.
+        printf '%s %s%*s %s\n' "$znak" "$etykieta" $((szer - ${#etykieta})) '' "$tekst"
+    done <<<"$wyniki"
+}
+
+# trend_przebiegow: czas 7 poprzednich pełnych przebiegów z logów i bieżącego jako mini-wykres.
+trend_przebiegow() {
+    local czasy
+    czasy=$(ls -1t "$KATALOG_LOGOW"/*.log 2>/dev/null | head -30 | xargs -r -d '\n' grep -h "^$(t 'Run:').*$(t 'full run')" 2>/dev/null |
+        sed -nE 's/.* ([0-9]+) min ([0-9]+) s .*/\1 \2/p' | awk '{ print $1 * 60 + $2 }' | head -7 | tac | paste -sd' ')
+    [ "$(wc -w <<<"$czasy")" -ge 3 ] && wykres "$czasy $SECONDS"
+}
+
+# panel_uwag: nad podsumowaniem tylko to, co wymaga reakcji, z pełną treścią albo poradą; bez uwag
+# jedna linia. 29.11.2026 jedyna uwaga (wolne łącze) ginęła wśród 10 linii ✓.
+panel_uwag() {
+    local stan etykieta tekst porada znak kolor tresc ile=0 wciecie=17 wiersze bledy blad
+    bledy=$(t Errors) blad=$(t Error)
+    # zawin PREFIKS KOLOR TEKST: pierwsza linia za prefiksem (17 kolumn), dalsze pod kolumną treści.
+    zawin() {
+        local l pierwsza=1
+        while IFS= read -r l; do
+            if [ "$pierwsza" -eq 1 ]; then printf '%s%s%s%s\n' "$1" "$2" "$l" "$ZWYKLY"; pierwsza=0
+            else printf '%*s%s%s%s\n' "$wciecie" '' "$2" "$l" "$ZWYKLY"; fi
+        done < <(fold -s -w $((SZEROKOSC - wciecie)) <<<"$3")
+    }
+    wiersze=$(
+        while IFS=$'\t' read -r stan etykieta tekst porada; do
+            case $stan in uwaga) znak="!" kolor=$ZOLTY ;; blad) znak="✗" kolor=$CZERWONY ;; *) continue ;; esac
+            [ "$etykieta" = "$bledy" ] && continue
+            # Pełna treść uwagi mówi więcej niż skrót z podsumowania, więc ma pierwszeństwo.
+            zawin "$kolor $znak$ZWYKLY  $etykieta$(printf '%*s' $((13 - ${#etykieta})) '')" "" "${porada:-$tekst}"
+        done < <(posortowane_wyniki)
+        for tresc in "${BLEDY[@]}"; do zawin "$CZERWONY ✗$ZWYKLY  $blad$(printf '%*s' $((13 - ${#blad})) '')" "" "$tresc"; done)
+    ile=$(( $(grep -c '[!✗]' <<<"$(grep -v '^ \{17\}' <<<"$wiersze")") ))
+    if [ -z "$wiersze" ]; then
+        printf '%s ✓  %s%s\n' "$ZIELONY" "$(t 'Nothing needs attention')" "$ZWYKLY"
+        return 0
+    fi
+    tresc=$(t 'Needs attention')
+    printf '%s━━ %s%s%s %s %s ━━%s\n' "$ZOLTY" "$GRUBO" "$tresc" "$ZOLTY" "$(powtorz ━ $((SZEROKOSC - 10 - ${#tresc} - ${#ile})))" "$ile" "$ZWYKLY"
+    printf '%s\n' "$wiersze"
+    printf '%s%s%s\n' "$ZOLTY" "$(powtorz ━ "$SZEROKOSC")" "$ZWYKLY"
+}
+
+# naglowek_przebiegu: „20.10.2026 08:45 · 1 min 43 s · pełny przebieg”
+naglowek_przebiegu() {
+    local tryb trend
+    if [ "$TYLKO_SIEC" -eq 1 ]; then tryb=$(t 'network only')
+    elif [ "$TYLKO_STAN" -eq 1 ]; then tryb=$(t 'status only')
+    else tryb=$(t 'full run'); trend=$(trend_przebiegow); fi
+    echo "$(data "$(t '%%F %%H:%%M')") · $((SECONDS / 60)) min $((SECONDS % 60)) s${trend:+ $trend} · $tryb"
+}
+
+# Logo z lewej, z prawej wyniki przebiegu i obraz maszyny w jednej siatce z kolumną 14 znaków.
+podsumowanie_fastfetch() {
+    local konfig
+    konfig=$(mktemp -t sweep-fastfetch.XXXXXX.jsonc)
+    WYNIKI="$(posortowane_wyniki)" MASZYNA="$(obraz_maszyny)" KATALOG_LOGO="${BASH_SOURCE[0]%/*}" \
+        python3 -I - "$konfig" "$(naglowek_przebiegu)" <<'PY'
+import json, os, sys
+konfig, naglowek = sys.argv[1], sys.argv[2]
+wyniki = [l.split("\t")[:3] for l in os.environ["WYNIKI"].splitlines() if l.count("\t") >= 2]
+maszyna = [l.split("\t", 1) for l in os.environ["MASZYNA"].splitlines() if "\t" in l]
+czysc = lambda s: s.replace("{", "(").replace("}", ")")
+# Kolumna ma 12 znaków, a dłuższa etykieta poszerza ją razem z kolumną obrazu maszyny.
+szer = max([12] + [len(e) + 1 for _, e, _ in wyniki])
+znaki = {"ok": ("32", "✓"), "uwaga": ("33", "!"), "blad": ("31", "✗"), "info": ("90", "·")}
+kreska = {"type": "custom", "format": "{#90}" + "─" * 52}
+moduly = ["title", kreska,
+          {"type": "custom", "format": "{#1;34}Cyrber Sweep" + " " * 2 + "{#}" + czysc(naglowek)}]
+for stan, etykieta, tekst in wyniki:
+    kolor, znak = znaki.get(stan, znaki["info"])
+    # Kolor tylko dla stanu: wiersze ✓ i · szare, uwagi i błędy zwykłym, jasnym tekstem.
+    tlo = "{#90}" if stan in ("ok", "info") else ""
+    moduly.append({"type": "custom",
+                   "format": "{#" + kolor + "}" + znak + "{#} " + tlo + czysc(etykieta).ljust(szer) + czysc(tekst) + "{#}"})
+moduly.append(kreska)
+for etykieta, tekst in maszyna:
+    moduly.append({"type": "custom", "format": "{#34}" + ("  " + etykieta).ljust(szer + 2) + "{#}" + czysc(tekst)})
+moduly += [kreska, {"type": "colors", "symbol": "circle", "paddingLeft": 0}]
+wysokosc = len(moduly) + 1
+# Logo Cyrber (wilk Cerber) w znakach ósemkowych, bez kolorów: terminal rysuje je kolorem tekstu.
+# Generator: narzedzia/cyrber-logo-gen.py w repo (źródło PNG pobiera się osobno, poza repo). Bez pliku wbudowane logo Fedory.
+logo = os.path.join(os.environ["KATALOG_LOGO"], "cyrber-logo.txt")
+zrodlo = {"type": "file-raw", "source": logo} if os.path.exists(logo) else {"type": "builtin", "source": "Fedora"}
+# Wysokość logo z pliku, żeby wyśrodkować je względem kolumny wyników.
+wiersze_logo = sum(1 for _ in open(logo, encoding="utf-8")) if os.path.exists(logo) else 18
+json.dump({"logo": {**zrodlo,
+                    "padding": {"top": max(0, (wysokosc - wiersze_logo) // 2), "left": 2, "right": 4}},
+           "display": {"color": {"title": "blue"}},
+           "modules": moduly}, open(konfig, "w"), ensure_ascii=False, indent=1)
+PY
+    fastfetch -c "$konfig"
+    rm -f -- "$konfig"
+}
+
+pokaz_podsumowanie() {
+    [ ${#BLEDY[@]} -gt 0 ] && wynik blad Błędy "$(tn ${#BLEDY[@]} '%d error, list in the panel above' '%d errors, list in the panel above' ${#BLEDY[@]})"
+    { echo "$(t 'Run:') $(naglowek_przebiegu)"; wyniki_tekstem; [ ${#BLEDY[@]} -gt 0 ] && printf '   %s\n' "${BLEDY[@]}"; } >>"$LOG"
+    panel_uwag
+    echo
+    if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && command -v fastfetch >/dev/null; then
+        podsumowanie_fastfetch
+    else
+        echo "$(t 'Run:') $(naglowek_przebiegu)"
+        wyniki_tekstem
+    fi
+    [ -n "${MIGAWKA_POST:-}" ] && printf '%s%s%s\n' "$SZARY" "$(t 'File changes: sudo snapper -c root status %s..%s' "$MIGAWKA_PRE" "$MIGAWKA_POST")" "$ZWYKLY"
+    printf '%sLog: %s%s\n' "$SZARY" "${LOG_CEL:-$LOG}" "$ZWYKLY"
+}

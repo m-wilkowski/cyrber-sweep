@@ -1,0 +1,331 @@
+# sweep: aktualizacje systemu (krok 1) i aktualizacje do zrobienia ręcznie.
+# Moduł wczytywany przez sweep; sam niczego nie uruchamia.
+# shellcheck shell=bash
+
+# Wtyczki: ~/.config/cyrber-sweep/wtyczki.d/*.sh, po jednej na program spoza repozytoriów dnf
+# (przykład: wtyczki/przyklad.sh w repo). Wtyczka ustawia NAZWA i co najmniej jedno z poniższych:
+#   wtyczka_wersje        wypisuje „ZAINSTALOWANA NAJNOWSZA” (nic, gdy programu nie ma); krok 1
+#                         aktualizuje przez wtyczka_aktualizuj ZAINSTALOWANA NAJNOWSZA, krok 4 zgłasza
+#   wtyczka_narzedzia     krok 2, np. aktualizuj NARZĘDZIE POLECENIE...
+#   wtyczka_sprzatanie    krok 3, np. usun_stare_wersje albo usun_nieuruchomione
+#   ZNANE_PLIKI           wzorce nazw albo celów plików w ~/.local/bin, ~/bin i ~/.cargo/bin, które
+#                         aktualizuje wtyczka, więc krok 5 ich nie zgłasza
+# Opcjonalnie PAKIET (RPM, którego krok 5 nie zgłasza jako obcego) i WSKAZOWKA (co zrobić ręcznie,
+# gdy wtyczka nie ma wtyczka_aktualizuj). Root nie wczytuje kodu z ~.
+KATALOG_WTYCZEK="${XDG_CONFIG_HOME:-$HOME/.config}/cyrber-sweep/wtyczki.d"
+# Wersje sprawdzone w kroku 1, żeby krok 4 nie pytał drugi raz.
+declare -A SPRAWDZONE_WTYCZKI=()
+
+# wtyczki POLECENIE: wczytuje po kolei każdą wtyczkę i wywołuje POLECENIE.
+wtyczki() {
+    [ "$(id -u)" -eq 0 ] && return 0
+    local plik
+    for plik in "$KATALOG_WTYCZEK"/*.sh; do
+        [ -f "$plik" ] || continue
+        unset -f wtyczka_wersje wtyczka_aktualizuj wtyczka_narzedzia wtyczka_sprzatanie
+        NAZWA="" PAKIET="" WSKAZOWKA="" ZNANE_PLIKI=()
+        # shellcheck source=/dev/null
+        if ! . "$plik" || [ -z "$NAZWA" ] || { ! declare -F wtyczka_wersje wtyczka_narzedzia wtyczka_sprzatanie |
+                grep -q . && [ ${#ZNANE_PLIKI[@]} -eq 0 ]; }; then
+            blad "$(t 'plugin %s: no NAZWA, or no wtyczka_* functions and ZNANE_PLIKI' "${plik##*/}")"
+            continue
+        fi
+        "$@"
+    done
+}
+
+# hak_wtyczki FUNKCJA: wywołuje FUNKCJA wtyczki, gdy ją ma; kod różny od 0 to błąd w podsumowaniu.
+hak_wtyczki() {
+    declare -F "$1" >/dev/null || return 0
+    "$1" || blad "$NAZWA ($1)"
+}
+
+# Krok 1: instalacja nowszej wersji przez wtyczka_aktualizuj.
+aktualizuj_wtyczke() {
+    declare -F wtyczka_wersje >/dev/null && declare -F wtyczka_aktualizuj >/dev/null || return 0
+    local start=$EPOCHREALTIME wersje obecna najnowsza
+    if ! wersje=$(wtyczka_wersje); then
+        blad "$(t '%s (version check)' "$NAZWA")"
+        return 0
+    fi
+    read -r obecna najnowsza <<<"$wersje"
+    [ -n "$obecna" ] || return 0
+    SPRAWDZONE_WTYCZKI[$NAZWA]=$obecna
+    if [ -z "$najnowsza" ]; then
+        blad "$(t '%s (version check)' "$NAZWA")"
+    elif nowsza "$obecna" "$najnowsza"; then
+        pozycja "↑" "$NAZWA" "$obecna → $najnowsza"
+        if wtyczka_aktualizuj "$obecna" "$najnowsza"; then
+            SPRAWDZONE_WTYCZKI[$NAZWA]=$najnowsza
+        else
+            blad "$(t '%s (update to %s)' "$NAZWA" "$najnowsza")"
+        fi
+    else
+        pozycja "✓" "$NAZWA" "$(t '%s, up to date' "$obecna")"
+    fi
+    odmierz "$NAZWA" "$start"
+}
+
+# Krok 4: po pełnym przebiegu tylko potwierdzenie, przy --stan sprawdzenie bez instalacji.
+powiadom_wtyczke() {
+    declare -F wtyczka_wersje >/dev/null || return 0
+    local start=$EPOCHREALTIME wersje obecna najnowsza
+    if [ -n "${SPRAWDZONE_WTYCZKI[$NAZWA]:-}" ]; then
+        echo "$NAZWA: $(t '%s (checked in step 1).' "${SPRAWDZONE_WTYCZKI[$NAZWA]}")"
+        return 0
+    fi
+    wersje=$(wtyczka_wersje) || wersje="? "
+    read -r obecna najnowsza <<<"$wersje"
+    [ -n "$obecna" ] || return 0
+    if [ -z "$najnowsza" ]; then
+        echo "$NAZWA: $(t 'version check failed.')"
+    elif ! nowsza "$obecna" "$najnowsza"; then
+        echo "$NAZWA: $(t 'up to date (%s).' "$obecna")"
+    elif declare -F wtyczka_aktualizuj >/dev/null; then
+        RECZNE=$((RECZNE + 1))
+        echo "$ZN_UWAGA $NAZWA: $(t 'version %s available (installed %s), a full sweep run will install it.' "$najnowsza" "$obecna")"
+    else
+        RECZNE=$((RECZNE + 1))
+        echo "$ZN_UWAGA $NAZWA: $obecna → $najnowsza${WSKAZOWKA:+, $WSKAZOWKA}"
+    fi
+    odmierz "$NAZWA" "$start"
+}
+
+# github_najnowsza REPOZYTORIUM: „wersja adres sha256” RPM-a x86_64 z ostatniego wydania.
+# Sumę podaje API GitHuba (pole digest), więc pobrany plik da się sprawdzić bez podpisu.
+github_najnowsza() {
+    github_api "repos/$1/releases/latest" 2>/dev/null |
+        python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+a = next((a for a in d.get("assets", [])
+          if a["name"].endswith(".x86_64.rpm") or (a["name"].endswith(".rpm") and "x86_64" in a["name"])), None)
+dg = (a or {}).get("digest") or ""
+print(d["tag_name"].lstrip("v"), a["browser_download_url"] if a else "-", dg[7:] if dg.startswith("sha256:") else "-")
+' 2>/dev/null
+}
+
+# zainstaluj_rpm NAZWA ADRES SUMA: pobiera RPM, sprawdza sumę (SHA-256 albo SHA-512, po długości)
+# i instaluje przez dnf. Funkcja pomocnicza dla wtyczek.
+zainstaluj_rpm() {
+    local katalog kod=1 sprawdz=sha256sum
+    [ ${#3} -eq 128 ] && sprawdz=sha512sum
+    katalog=$(mktemp -d -t sweep-rpm.XXXXXX)
+    if curl -fsSL --max-time 600 -o "$katalog/pakiet.rpm" "$2" &&
+        echo "$3  $katalog/pakiet.rpm" | $sprawdz -c --quiet; then
+        sudo dnf install -y "$katalog/pakiet.rpm" && kod=0
+    else
+        echo "   $1: $(t 'download failed or the checksum does not match.')"
+    fi
+    rm -rf -- "$katalog"
+    return $kod
+}
+
+powiadom_go() {
+    [ -x /usr/local/go/bin/go ] || return 0
+    local obecna najnowsza
+    obecna=$(/usr/local/go/bin/go version | awk '{print $3}')
+    najnowsza=$(curl -fsSL --max-time 20 'https://go.dev/VERSION?m=text' 2>/dev/null | head -1)
+    if [ -z "$najnowsza" ]; then
+        echo "Go: $(t 'version check failed.')"
+    elif nowsza "${obecna#go}" "${najnowsza#go}"; then
+        RECZNE=$((RECZNE + 1))
+        echo "$ZN_UWAGA Go: $(t 'version %s available (installed %s) in /usr/local/go.' "${najnowsza#go}" "${obecna#go}")"
+        echo "   $(t 'Download: %s' "https://go.dev/dl/$najnowsza.linux-amd64.tar.gz")"
+    else
+        echo "Go: $(t 'up to date (%s).' "${obecna#go}")"
+    fi
+}
+# Pakiety pip --user z poprzedniej wersji Pythona: po upgrade Fedory ich polecenia w ~/.local/bin
+# padają z ModuleNotFoundError (17.11.2026: 59 pakietów w python3.14, wykryte tydzień za późno).
+raport_pythona() {
+    local obecna katalog
+    obecna=$(python3 -c 'import sys; print(f"python{sys.version_info[0]}.{sys.version_info[1]}")')
+    for katalog in "$HOME"/.local/lib/python3.*/site-packages; do
+        [ -d "$katalog" ] || continue
+        case $katalog in */"$obecna"/*) continue ;; esac
+        compgen -G "$katalog/*.dist-info" >/dev/null || continue
+        RECZNE=$((RECZNE + 1))
+        echo "$ZN_UWAGA pip --user: $(t 'packages in %s do not work under %s.' "${katalog#"$HOME"/}" "$obecna")"
+        echo "   $(t 'Move programs to uv tool install, libraries: python3 -m pip install --user NAME')"
+    done
+}
+
+raport_rustup() {
+    local stare
+    stare=$(jako_wlasciciel rustup toolchain list 2>/dev/null | grep -v '^stable' | sed 's/ (.*//')
+    [ -n "$stare" ] && RECZNE=$((RECZNE + 1)) && echo "$ZN_UWAGA Rust: $(t 'extra toolchains (%s); remove unneeded ones: rustup toolchain uninstall NAME' "$(tr '\n' ' ' <<<"$stare" | sed 's/ $//')")"
+}
+
+raport_fedory() {
+    local obecna najnowsza
+    # shellcheck source=/dev/null
+    obecna=$(. /etc/os-release && echo "$VERSION_ID")
+    najnowsza=$(curl -fsSL --max-time 20 https://fedoraproject.org/releases.json 2>/dev/null |
+        python3 -c 'import json, sys; print(max(int(r["version"]) for r in json.load(sys.stdin) if r["version"].isdigit()))' 2>/dev/null)
+    if [ -z "$najnowsza" ]; then
+        echo "Fedora: $(t 'release check failed.')"
+    elif [ "$najnowsza" -gt "$obecna" ]; then
+        RECZNE=$((RECZNE + 1))
+        echo "$ZN_UWAGA Fedora: $(t 'version %s is out (you have %s).' "$najnowsza" "$obecna")"
+        echo "   sudo dnf system-upgrade download --releasever=$najnowsza"
+    else
+        echo "Fedora: $(t '%s is the latest release.' "$obecna")"
+    fi
+}
+
+# Serwer lustrzany Fedory bywa o dobę w tyle. 17.11.2026 8:09 `dnf upgrade --refresh` dostał
+# metadane „updates” z 16.11 1:49, choć 17.11 1:21 były już nowsze (jądro 7.3.4, 3 poprawki
+# bezpieczeństwa): dnf uczciwie uznał „nic do zrobienia”, a krok 4 z cache użytkownika pokazał
+# czekające poprawki. Metalink przyjmuje też poprzednie wydania repomd.xml, więc dnf nie odróżni
+# zaległego serwera. Pierwszy hash sha256 w metalinku to bieżące wydanie Fedory: inna suma
+# pobranego repomd.xml znaczy nieaktualny serwer, więc czyścimy metadane i pobieramy jeszcze raz.
+# Sam wiek rewizji nie wystarcza, bo Fedora czasem przez ponad dobę nic nie wydaje (29.11.2026).
+DNF_OPCJE=(--setopt=optional_metadata_types=comps,updateinfo,filelists)
+swieze_metadane_dnf() {
+    local proba katalog wzorzec
+    for proba in 1 2 3; do
+        sudo dnf makecache --refresh -q "${DNF_OPCJE[@]}" >/dev/null 2>&1
+        wzorzec=$(curl -fsS --max-time 20 "https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$(rpm -E %fedora)&arch=$(uname -m)" |
+            sed -n 's/.*<hash type="sha256">\([0-9a-f]*\)<.*/\1/p' | head -1)
+        [ -n "$wzorzec" ] || { blad "$(t 'the Fedora metalink does not respond, metadata freshness not checked')"; return 0; }
+        katalog=$(ls -td /var/cache/libdnf5/updates-[0-9a-f]*/ | head -1)
+        if [ "$(sha256sum <"${katalog}repodata/repomd.xml" | cut -d' ' -f1)" = "$wzorzec" ]; then
+            [ "$proba" -gt 1 ] && pozycja "✓" "$(t 'Fedora metadata')" "$(t 'current on attempt %s' "$proba")"
+            return 0
+        fi
+        sudo dnf clean metadata -q >/dev/null 2>&1
+    done
+    blad "$(t 'updates repository metadata older than the current Fedora release after 3 attempts; updates may be incomplete')"
+}
+
+# Bez sieci albo przy awarii Flathuba remote-ls kończy się błędem, a pusty wynik dawał „bez zmian”.
+aktualizuj_flatpaki() {
+    local flatpaki start=$EPOCHREALTIME
+    command -v flatpak >/dev/null || return 0
+    pokaz "-- flatpak update"
+    if ! flatpaki=$(flatpak remote-ls --updates --columns=ref); then
+        blad "flatpak remote-ls --updates $(t '(no network or Flathub does not respond)')"
+        SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak not checked')"
+    elif [ -n "$flatpaki" ]; then
+        flatpak update -y || blad "flatpak update"
+        SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d update' '%d updates' "$(grep -c . <<<"$flatpaki")")"
+    else
+        echo "   $(t 'No updates.')"
+        SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak unchanged')"
+    fi
+    odmierz flatpak "$start"
+}
+
+aktualizuj_firmware() {
+    local start=$EPOCHREALTIME kod_fwupd=0
+    command -v fwupdmgr >/dev/null || return 0
+    # Bez --force fwupd odświeża metadane tylko wtedy, gdy są starsze niż doba.
+    pokaz "-- fwupdmgr update"
+    fwupdmgr refresh >/dev/null 2>&1
+    # Kod 2 = brak aktualizacji. Wcześniej `|| true` połykało także prawdziwe błędy.
+    fwupdmgr update --no-reboot-check "${TAK[@]}" || kod_fwupd=$?
+    case $kod_fwupd in
+        0|2) ;;
+        *) blad "fwupdmgr update $(t '(code %s; the same after refusing the installation)' "$kod_fwupd")" ;;
+    esac
+    odmierz fwupd "$start"
+}
+
+ma_snappera() { sudo snapper -c root get-config >/dev/null 2>&1; }
+
+# Krok 1. Para migawek pre/post obejmuje cały przebieg: `sudo snapper status PRE..POST` pokazuje,
+# co się zmieniło. Algorytm number podpina migawki pod NUMBER_LIMIT, inaczej zostają na zawsze.
+ZASILANIE=/sys/class/power_supply
+aktualizuj_system() {
+    # Rozładowana bateria w środku transakcji dnf albo zapisu firmware zostawia system w połowie.
+    local zasilacz bateria
+    zasilacz=$(cat "$ZASILANIE/AC/online" 2>/dev/null)
+    bateria=$(cat "$ZASILANIE/BAT0/capacity" 2>/dev/null)
+    if [ "$zasilacz" = 0 ] && [ "${bateria:-100}" -lt "$BATERIA_MIN" ]; then
+        blad "$(t 'battery %s%% without a charger: steps 1 and 3 skipped, plug in the charger and run again' "$bateria")"
+        wynik blad System "$(t 'skipped, battery %s%% without a charger' "$bateria")"
+        BATERIA_STOP=1
+        return 0
+    fi
+    # Bez snappera z konfiguracją root (domyślna Fedora Workstation) aktualizacje idą bez migawek,
+    # a krok 4 zgłasza to jako uwagę. Gdy snapper jest, a migawka nie powstaje, przebieg staje.
+    if ma_snappera; then
+        MIGAWKA_PRE=$(sudo snapper -c root create -t pre -p --cleanup-algorithm number -d "sweep $(date '+%F %H:%M')") || {
+            echo "$(t 'The snapshot was not created, stopping before dnf.')" >&2
+            exit 1
+        }
+        pokaz "-- $(t 'pre snapshot no. %s' "$MIGAWKA_PRE")"
+    else
+        pokaz "-- $(t 'no snapshots: no snapper with a root configuration')"
+    fi
+    # 27.10.2026 krok trwał 8 min i log nie mówił, czy zwlekał dnf, flatpak czy fwupd.
+    local przed po zmiany start CZASY=()
+    start=$EPOCHREALTIME
+    przed=$(ostatnia_transakcja_dnf)
+    # filelists: needs-restarting w kroku 4 ich wymaga, a dnf5 domyślnie ich nie pobiera. Bez nich
+    # `dnf -C needs-restarting` po każdej zmianie repo „updates” pobierał metadane od nowa
+    # (08, 09 i 11.10.2026, do 19 s).
+    pokaz "-- dnf upgrade"
+    swieze_metadane_dnf
+    # Bez --refresh: metadane są świeże z kroku wyżej, a ponowne odświeżenie mogło trafić na
+    # spóźniony serwer jeszcze raz.
+    if [ "$OFFLINE" -eq 1 ]; then
+        # --offline: dnf pobiera i zapisuje transakcję, a instaluje ją restart, bez podmiany
+        # glibc, dbus i gnome-shell pod działającą sesją.
+        if sudo dnf upgrade --offline "${DNF_OPCJE[@]}" "${TAK[@]}"; then
+            SYSTEM_OPIS="dnf: $(t 'prepared offline, a reboot will install it (sudo dnf offline reboot)')"
+        else
+            blad "dnf upgrade --offline $(t '(error or refusal, details in /var/log/dnf5.log)')"
+            SYSTEM_OPIS="$(t 'dnf offline not prepared')"
+        fi
+    else
+        sudo dnf upgrade "${DNF_OPCJE[@]}" "${TAK[@]}" ||
+            blad "dnf upgrade $(t '(error or refusal, details in /var/log/dnf5.log)')"
+    fi
+    odmierz dnf "$start"
+    po=$(ostatnia_transakcja_dnf)
+    if [ "$OFFLINE" -eq 1 ]; then
+        :
+    elif [ -n "$po" ] && [ "$po" != "$przed" ]; then
+        zmiany=$(dnf history info "$po" 2>/dev/null |
+            awk '$1 ~ /^(Install|Upgrade|Downgrade|Remove|Reinstall)$/ {print "   " $1, $2}')
+        { echo "-- dnf: $(t 'transaction %s' "$po")"; echo "$zmiany"; } >>"$LOG"
+        SYSTEM_OPIS="dnf: $(tn "$(grep -c . <<<"$zmiany")" '%d package' '%d packages' "$(grep -c . <<<"$zmiany")")"
+    else
+        SYSTEM_OPIS="$(t 'dnf unchanged')"
+    fi
+    aktualizuj_flatpaki
+    wtyczki aktualizuj_wtyczke
+    aktualizuj_firmware
+    zapisz "-- $(t 'Step time: %s' "$(printf '%s, ' "${CZASY[@]}" | sed 's/, $//')")"
+    wynik ok System "$SYSTEM_OPIS"
+}
+
+# Aktualizacje, których skrypt nie robi sam: nowe wydanie Fedory, Python, Rust, Go spod /usr/local
+# i wtyczki bez wtyczka_aktualizuj. Wtyczki z aktualizacją instaluje krok 1, tu tylko potwierdzenie.
+raport_recznych() {
+    local t plik
+    RECZNE=0
+    # Wyjście do pliku, bo licznik RECZNE musi zostać w tej powłoce. Bez zadań jedna linia,
+    # a szczegóły do logu (29.11.2026 pięć linii „aktualne” co przebieg).
+    plik=$(mktemp -t sweep-reczne.XXXXXX)
+    exec 3>&1 >"$plik"
+    t=$EPOCHREALTIME; raport_fedory; odmierz Fedora "$t"
+    raport_pythona
+    raport_rustup
+    wtyczki powiadom_wtyczke
+    [ "$(id -u)" -eq 0 ] && [ -d "$KATALOG_WTYCZEK" ] && echo "-- $(t 'plugins from %s skipped: root does not load code from ~' "${KATALOG_WTYCZEK/#$HOME/\~}")" >>"$LOG"
+    t=$EPOCHREALTIME; powiadom_go; odmierz Go "$t"
+    exec 1>&3 3>&-
+    if [ "$RECZNE" -eq 0 ]; then
+        echo "   $(t 'Nothing to do: %s up to date.' "$(grep -o '^[^:]*' "$plik" | paste -sd, | sed 's/,/, /g')")"
+        sed 's/^/   /' "$plik" >>"$LOG"
+    else
+        sed 's/^/   /' "$plik"
+    fi
+    rm -f "$plik"
+    if [ "$RECZNE" -gt 0 ]; then
+        wynik uwaga "Do ręcznej" "$(tn "$RECZNE" '%d update, list in step 4' '%d updates, list in step 4' "$RECZNE")"
+    fi
+}
