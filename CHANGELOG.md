@@ -1,5 +1,9 @@
 # Zmiany
 
+## Nieopublikowane
+
+- Na świeżej Fedorze, przed pierwszą aktualizacją, Sweep nie proponuje już wyłączenia repozytorium `updates`, z którego przychodzą poprawki systemu.
+
 ## 0.1.0 (29.11.2026)
 
 Pierwsza wersja publiczna.

@@ -175,8 +175,10 @@ raport_pustych_repo() {
     zrodla=$(dnf -C repoquery --installed --qf '%{name} %{from_repo}\n' 2>/dev/null | awk '{ print $2 }' | sort -u)
     PUSTE_REPO=()
     for repo in $(dnf -C repolist --enabled 2>/dev/null | awk 'NR > 1 { print $1 }'); do
-        # Repozytoria poprawek dzielą pakiety z bazowym (rpmfusion-free i rpmfusion-free-updates).
+        # Repozytoria poprawek dzielą pakiety z bazowym (rpmfusion-free i rpmfusion-free-updates, a w Fedorze
+        # fedora i updates, z którego na świeżym systemie nie pochodzi jeszcze żaden pakiet).
         grep -qx -- "$repo" <<<"$zrodla" && continue
+        [ "$repo" = updates ] && grep -qx fedora <<<"$zrodla" && continue
         grep -qx -- "${repo%-updates}" <<<"$zrodla" && continue
         grep -qx -- "$repo-updates" <<<"$zrodla" && continue
         PUSTE_REPO+=("$repo")
