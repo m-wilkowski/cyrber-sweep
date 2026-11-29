@@ -91,4 +91,10 @@ grep -q 'wolniej niż zwykle' <<<"$out" && grep -q 'UWAGA: pobieranie' <<<"$out"
 out=$(uruchom "$siec; $predkosc; raport_sieci")
 grep -q 'UWAGA: pobieranie' <<<"$out" && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi"
 
+# 13. Świeża Fedora: przed pierwszą aktualizacją żaden pakiet nie pochodzi z updates, a Sweep nie może
+#     proponować wyłączenia repozytorium poprawek systemu. Puste repozytorium spoza Fedory zostaje na liście.
+nowy; out=$(uruchom 'dnf() { case "$*" in *repoquery*) echo "bash fedora" ;; *repolist*) printf "%s\n" "repo id  repo name" "fedora  Fedora" "updates  Fedora - Updates" "rpmfusion-free  RPM Fusion" ;; esac; }
+    raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
+grep -qx 'PUSTE: rpmfusion-free' <<<"$out" && ok "13 updates z Fedory nie jest pustym repozytorium" || zle "13: $out"
+
 rm -rf "$S"/t.*; exit $wynik
