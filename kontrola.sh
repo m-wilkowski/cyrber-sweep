@@ -299,13 +299,17 @@ kontrola_selinux() {
     fi
 }
 
-# poprawka_zainstalowana NAZWA-WERSJA-WYDANIE.ARCH: zainstalowana jest ta wersja pakietu albo nowsza.
+# poprawka_zainstalowana NAZWA-[EPOKA:]WERSJA-WYDANIE.ARCH: zainstalowana jest ta wersja pakietu
+# o tej architekturze albo nowsza. Wersje idą do kodu lua w rpm -E, a pochodzą z metadanych repozytoriów
+# (Sweep działa też jako root), więc przechodzą tylko znaki dozwolone przez rpm w EVR, bez apostrofów.
 poprawka_zainstalowana() {
-    local nazwa=${1%-*-*} wersja zainstalowane w
+    local nazwa=${1%-*-*} arch=${1##*.} wersja zainstalowane w evr='^[0-9]+:[A-Za-z0-9._+~^-]+$'
     wersja=${1#"$nazwa"-}; wersja=${wersja%.*}
-    zainstalowane=$(rpm -q --qf '%{VERSION}-%{RELEASE}\n' "$nazwa") || return 1
+    [[ $wersja == *:* ]] || wersja=0:$wersja
+    [[ $wersja =~ $evr ]] || return 1
+    zainstalowane=$(rpm -q --qf '%{EPOCHNUM}:%{VERSION}-%{RELEASE}\n' "$nazwa.$arch") || return 1
     while read -r w; do
-        [ "$(rpm -E "%{lua: print(rpm.vercmp('$w', '$wersja'))}")" -ge 0 ] && return 0
+        [[ $w =~ $evr ]] && [ "$(rpm -E "%{lua: print(rpm.vercmp('$w', '$wersja'))}")" -ge 0 ] && return 0
     done <<<"$zainstalowane"
     return 1
 }

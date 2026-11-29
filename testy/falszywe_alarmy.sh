@@ -106,12 +106,38 @@ grep -qx 'PUSTE: rpmfusion-free' <<<"$out" && ok "13b fedora po aktualizacji nie
 # 14. Po aktualizacji jądra przed restartem dnf zgłasza poprawki dla każdego jądra nowszego niż działające,
 #     także pominiętego 7.3.3, gdy zainstalowane jest już 7.3.6. To nie czekająca poprawka, tylko restart.
 #     Poprawka dla starszej niż zainstalowana wersji openssl nadal czeka.
-jadra='firewall-cmd() { [ "$1" = --state ] && echo running; }
-    rpm() { case "$*" in "-q --qf %{VERSION}-%{RELEASE}\n kernel"*) printf "%s\n" 7.2.11-300.fc45 7.3.6-300.fc45 ;;
-        "-q --qf %{VERSION}-%{RELEASE}\n openssl") echo 3.5.1-1.fc45 ;; -E*) command rpm "$@" ;; *) return 1 ;; esac; }'
+#     Atrapa rpm odpowiada na `rpm -q --qf FORMAT NAZWA[.ARCH]` z bazy niżej, a `rpm -E` przekazuje do rpm.
+cat >"$S/atrapa_rpm.sh" <<'ATRAPA'
+rpm() {
+    [ "$1" = -E ] && { command rpm "$@"; return; }
+    [ "$1 $2" = "-q --qf" ] || return 1
+    local n a e v r o jest=1
+    while read -r n a e v r; do
+        [ "$4" = "$n" ] || [ "$4" = "$n.$a" ] || continue
+        jest=0; o=${3//'%{EPOCHNUM}'/$e}; o=${o//'%{VERSION}'/$v}; o=${o//'%{RELEASE}'/$r}; printf -- "$o"
+    done <<'BAZA'
+kernel x86_64 0 7.2.11 300.fc45
+kernel x86_64 0 7.3.6 300.fc45
+kernel-core x86_64 0 7.2.11 300.fc45
+kernel-core x86_64 0 7.3.6 300.fc45
+openssl x86_64 0 3.5.1 1.fc45
+openssl i686 0 3.5.0 1.fc45
+zly x86_64 0 9.9 1.fc45
+BAZA
+    [ $jest -eq 0 ] || { echo "package $4 is not installed"; return 1; }
+}
+ATRAPA
+jadra=". $S/atrapa_rpm.sh; firewall-cmd() { [ \"\$1\" = --state ] && echo running; }"
 nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-1 security Moderate kernel-7.3.3-300.fc45.x86_64 2026-11-10" "FEDORA-1 security Moderate kernel-core-7.3.3-300.fc45.x86_64 2026-11-10"; }; kontrola_zapory')
 grep -q 'jądro zadziała po restarcie' <<<"$out" && ! w_pods 'Poprawki' && ok "14a starsze jądro przy nowszym zainstalowanym to restart" || zle "14a: $out"
 nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-2 security Important openssl-3.5.2-1.fc45.x86_64 2026-11-20"; }; kontrola_zapory')
 w_pods '^uwaga\tPoprawki' && ok "14b poprawka nowsza niż zainstalowana czeka" || zle "14b: $out"
+# 14c. Nowsza wersja x86_64 nie zastępuje poprawki dla i686 (multilib), a poprawka z wyższą epoką czeka.
+nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-3 security Important openssl-3.5.1-1.fc45.i686 2026-11-20" "FEDORA-4 security Important openssl-1:3.0-1.fc45.x86_64 2026-11-20"; }; kontrola_zapory')
+grep -q 'czeka 2 poprawki' <<<"$out" && ok "14c architektura i epoka w porównaniu" || zle "14c: $out"
+# 14d. Wersja z metadanych repozytorium nie trafia jako kod do lua w rpm -E (Sweep działa też jako root).
+#      Wydanie z apostrofami zamyka napis w lua i wywołuje os.execute; \x20 to spacja, \x24 znak $ zmiennej T.
+nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-5 security Important zly-9.9-1'"'"'),os.execute('"'"'touch\x20\x24T/wykonane'"'"'),print('"'"'.x86_64 2026-11-20"; }; kontrola_zapory')
+[ ! -e "$T/wykonane" ] && grep -q 'czeka 1 poprawka' <<<"$out" && ok "14d wersja z metadanych nie wykonuje kodu" || zle "14d: $(ls "$T"; echo "$out")"
 
 rm -rf "$S"/t.*; exit $wynik
