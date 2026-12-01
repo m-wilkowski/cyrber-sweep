@@ -164,10 +164,12 @@ stan_worktree() {
         zmiany=$(grep -c '^[^!]' <<<"$zmiany")
         WT_STAN=zmiany; WT_OPIS=$(tn "$zmiany" '%d uncommitted change' '%d uncommitted changes' "$zmiany"); return
     fi
-    # Same pliki ignorowane: git status ich nie pokazuje, więc opis je wymienia.
+    # Same pliki ignorowane: git status ich nie pokazuje, więc opis je wymienia razem ze stanem
+    # gałęzi i PR/MR, a worktree zostaje niezależnie od tego stanu.
     if [ -n "$zmiany" ]; then
         zmiany=${zmiany//'!! '/}
-        WT_STAN=zmiany; WT_OPIS=$(t 'ignored files: %s' "${zmiany//$'\n'/ }"); return
+        stan_galezi "$wt"
+        WT_STAN=zmiany; WT_OPIS="$(t 'ignored files: %s' "${zmiany//$'\n'/ }"), $WT_OPIS"; return
     fi
     # Pliki innego właściciela (__pycache__ roota z kontenera): worktree remove skasowałby .git i padł
     # na nich, a pół katalogu bez .git zostałoby poza zasięgiem sweep.

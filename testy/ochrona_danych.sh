@@ -47,6 +47,10 @@ echo plan >"$T/wt/notatki.md"
 #      git status nie pokazuje (~/Work/.wt-qarun z qa/.auth/, 1.12.2026).
 out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_OPIS\"")
 grep -q 'notatki.md' <<<"$out" && ! grep -qiE 'uncommitted|niezacommit' <<<"$out" && ok "4d2 worktree: opis wymienia pliki ignorowane" || zle "4d2 worktree: $out"
+# 4d4. Przy samych plikach ignorowanych opis podaje też stan gałęzi i PR/MR, a worktree nadal
+#      zostaje (~/Work/.wt-qarun z otwartym !320 wyglądał na porzucony, 1.12.2026).
+out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+[ "${out%%|*}" = zmiany ] && grep -q 'notatki.md.*commity na remote' <<<"$out" && ok "4d4 worktree: pliki ignorowane ze stanem gałęzi" || zle "4d4 worktree: $out"
 echo zmiana >"$T/wt/nowy.txt"
 out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_OPIS\"")
 grep -qiE 'uncommitted|niezacommit' <<<"$out" && ok "4d3 worktree: prawdziwa zmiana to niezacommitowana zmiana" || zle "4d3 worktree: $out"
