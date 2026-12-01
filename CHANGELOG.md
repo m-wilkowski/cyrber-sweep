@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.1.3 (01.12.2026)
+
+- Program działający w tle jako usługa użytkownika, uruchamiany bez skrótu z menu, nie trafia już do aplikacji nieużywanych, jeśli jego usługa działa.
+- Sweep nie proponuje wyłączenia repozytorium, które dostarcza aktualizacje pakietu zainstalowanego z lokalnego pliku RPM.
+- Raport worktree wymienia pliki ignorowane, które chronią katalog przed usunięciem, razem ze stanem gałęzi i PR/MR, zamiast nazywać je niezacommitowanymi zmianami.
+
 ## 0.1.2 (29.11.2026)
 
 - Po aktualizacji jądra, do restartu, Sweep nie zgłasza czekającej poprawki bezpieczeństwa dla jądra starszego niż zainstalowane.

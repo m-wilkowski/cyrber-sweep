@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.2
+Version:        0.1.3
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -39,6 +39,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_prefix}/lib/%{name}/
 
 %changelog
+* Tue Dec 01 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.3-1
+- No unused-app report for a program whose user service is running
+- No suggestion to disable a repository that updates a package installed from a file
+- Worktree report lists ignored files with the branch and PR/MR state
+
 * Sun Nov 29 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.2-1
 - No suggestion to disable the fedora repository after a full update
 - No waiting security fix for a kernel older than the installed one
