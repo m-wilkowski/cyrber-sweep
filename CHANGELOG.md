@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.1.4 (01.12.2026)
+
+- Wywołania kończące się przed przebiegiem, takie jak `--config`, `--quarantine` albo start bez terminala, nie zostawiają pustego pliku w katalogu logów, więc nie wypychają z rotacji logów prawdziwych przebiegów.
+
 ## 0.1.3 (01.12.2026)
 
 - Program działający w tle jako usługa użytkownika, uruchamiany bez skrótu z menu, nie trafia już do aplikacji nieużywanych, jeśli jego usługa działa.
