@@ -51,7 +51,7 @@ wybrane_aplikacje() {
 # Ustawia NIEUZYWANE_APLIKACJE (linie „nazwa dni”) albo pusty, gdy danych jest za mało.
 raport_aplikacji() {
     echo "-- $(t 'Apps not started for %s days:' "$DNI_NIEUZYWANIA")"
-    local od dni_danych teraz ident pakiet ostatnio
+    local od dni_danych teraz ident pakiet ostatnio uslugi
     od=$(cat "$UZYCIE_OD" 2>/dev/null || date +%s)
     teraz=$(date +%s)
     dni_danych=$(( (teraz - od) / 86400 ))
@@ -61,6 +61,11 @@ raport_aplikacji() {
         return 0
     fi
     while read -r ident pakiet; do
+        # Program działający jako usługa użytkownika (nubtap) nie startuje przez skrót z menu,
+        # więc dziennik nie ma po nim app-gnome-*.scope, a działająca usługa znaczy, że jest w użyciu.
+        uslugi=$(rpm -ql "$pakiet" | sed -n 's#^/usr/lib/systemd/user/\(.*\.service\)$#\1#p')
+        # shellcheck disable=SC2086 # lista jednostek, po jednej w słowie
+        [ -n "$uslugi" ] && systemctl_uz is-active --quiet $uslugi && continue
         ostatnio=$(awk -F'\t' -v i="$ident" '$1 == i { print $2 }' "$UZYCIE")
         if [ -z "$ostatnio" ]; then
             NIEUZYWANE_APLIKACJE+="$pakiet nigdy"$'\n'

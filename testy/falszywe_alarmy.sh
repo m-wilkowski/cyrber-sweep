@@ -140,4 +140,14 @@ grep -q 'czeka 2 poprawki' <<<"$out" && ok "14c architektura i epoka w porównan
 nowy; out=$(uruchom "$jadra"'; dnf() { printf "%s\n" "Name Type Severity Package Issued" "FEDORA-5 security Important zly-9.9-1'"'"'),os.execute('"'"'touch\x20\x24T/wykonane'"'"'),print('"'"'.x86_64 2026-11-20"; }; kontrola_zapory')
 [ ! -e "$T/wykonane" ] && grep -q 'czeka 1 poprawka' <<<"$out" && ok "14d wersja z metadanych nie wykonuje kodu" || zle "14d: $(ls "$T"; echo "$out")"
 
+# 15. Program działający jako usługa użytkownika (nubtap, 1.12.2026) nie startuje przez skrót z menu,
+#     więc dziennik nie ma po nim app-gnome-*.scope; działająca usługa znaczy, że jest w użyciu.
+nowy; printf 'io.github.inna.App\t1\n' >"$T/uzycie.tsv"; echo 1 >"$T/uzycie.od"
+out=$(uruchom 'UZYCIE=$T/uzycie.tsv; UZYCIE_OD=$T/uzycie.od
+    wybrane_aplikacje() { echo "io.github.x.Usluga usluga"; echo "io.github.x.Okno okno"; }
+    rpm() { [ "$2" = usluga ] && printf "%s\n" /usr/bin/usluga /usr/lib/systemd/user/usluga.service; }
+    systemctl_uz() { [ "$*" = "is-active --quiet usluga.service" ]; }
+    raport_aplikacji; echo "LISTA=$NIEUZYWANE_APLIKACJE"')
+grep -q "LISTA=okno nigdy" <<<"$out" && ! grep -q "usluga" <<<"$out" && ok "15 działająca usługa użytkownika to użycie" || zle "15: $out"
+
 rm -rf "$S"/t.*; exit $wynik
