@@ -50,8 +50,9 @@ nowy; mkdir -p "$T/AC"; echo 1 >"$T/AC/online"
 out=$(OFFLINE=1 uruchom 'ZASILANIE=$T; sudo() { echo "SUDO $*"; }; swieze_metadane_dnf() { :; }; aktualizuj_flatpaki() { :; }; fwupdmgr() { :; }; flatpak() { :; }; dnf() { :; }; aktualizuj_system')
 grep -q 'SUDO dnf upgrade --offline' <<<"$out" && ok "P2 --offline" || zle "P2 brak dnf upgrade --offline"
 
-# P3. Scrub btrfs: stary albo z błędami to uwaga.
-nowy; out=$(uruchom 'lsblk() { :; }; sudo() { "$@"; }; btrfs() { case "$1" in device) ;; scrub) printf "Scrub started:    %s\nStatus:           finished\nError summary:    csum=2\n" "$(date -d "-50 days" "+%a %b %e %T %Y")" ;; esac; }; raport_dyskow')
+# P3. Scrub btrfs: stary albo z błędami to uwaga. Datę atrapa podaje po angielsku jak prawdziwy btrfs,
+#     bo date -d nie czyta nazw dni i miesięcy z polskiego locale.
+nowy; out=$(uruchom 'lsblk() { :; }; sudo() { "$@"; }; btrfs() { case "$1" in device) ;; scrub) printf "Scrub started:    %s\nStatus:           finished\nError summary:    csum=2\n" "$(LC_ALL=C date -d "-50 days" "+%a %b %e %T %Y")" ;; esac; }; raport_dyskow')
 grep -q 'UWAGA: btrfs scrub' <<<"$out" && grep -qP '^uwaga\tZdrowie\t.*scrub' "$T/pods" && ok "P3 scrub z błędami zgłoszony" || zle "P3 scrub nie sprawdzony"
 
 # P4. HSI: uwaga tylko przy zmianie poziomu.
