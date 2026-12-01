@@ -276,6 +276,8 @@ nowy_log() {
     fi
 }
 zakoncz_log() {
+    # Wyjście przed przebiegiem (--config, kwarantanna, brak terminala) zostawiłoby pusty plik w rotacji.
+    [ -s "$LOG" ] || { rm -f -- "$LOG"; return 0; }
     [ "$LOG" = "$LOG_CEL" ] && return 0
     do_pliku_wlasciciela "$LOG_CEL" <"$LOG" && rm -f -- "$LOG"
 }
