@@ -146,7 +146,7 @@ lista_worktree() {
     done
 }
 stan_worktree() {
-    local wt=$1 g=(jako_wlasciciel git -C "$1") zmiany wiersz stan sha nr
+    local wt=$1 g=(jako_wlasciciel git -C "$1") zmiany
     WT_GALAZ=""
     # Uszkodzony plik .git (repo główne przeniesione): git milczy, więc bez tego wyszedłby „zbędny”.
     if ! WT_REPO=$("${g[@]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
@@ -174,6 +174,12 @@ stan_worktree() {
     if [ -n "$(jako_wlasciciel find "$wt" ! -uid "$(jako_wlasciciel id -u)" -print -quit 2>/dev/null)" ]; then
         WT_STAN=zmiany; WT_OPIS=$(t 'files of another owner, e.g. root from a container'); return
     fi
+    stan_galezi "$wt"
+}
+# Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu z tą samą głową
+# albo z odłączonym HEAD, którego commity są na remote.
+stan_galezi() {
+    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr
     if [ -z "$WT_GALAZ" ]; then
         # Świeży `worktree add --detach` to zwykle początek pracy w innym oknie.
         if [ -n "$(find "$("${g[@]}" rev-parse --path-format=absolute --git-path HEAD)" -mmin -2880)" ]; then
