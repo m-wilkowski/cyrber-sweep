@@ -695,6 +695,9 @@ msgstr[0] "%d niezacommitowana zmiana"
 msgstr[1] "%d niezacommitowane zmiany"
 msgstr[2] "%d niezacommitowanych zmian"
 
+msgid "ignored files: %s"
+msgstr "pliki ignorowane: %s"
+
 msgid "%d merged directory (%s)"
 msgid_plural "%d merged directories (%s)"
 msgstr[0] "%d scalony katalog (%s)"

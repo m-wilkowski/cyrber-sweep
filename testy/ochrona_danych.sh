@@ -43,6 +43,14 @@ mkdir "$T/wt/node_modules"; touch "$T/wt/node_modules/x"
 [ "$(stan)" = zbedny ] && ok "4c worktree: node_modules nie blokuje" || zle "4c worktree: node_modules zablokował sprzątanie"
 echo plan >"$T/wt/notatki.md"
 [ "$(stan)" != zbedny ] && ok "4d worktree: ignorowana notatka chroni" || zle "4d worktree: ignorowana notatka zniknęłaby"
+# 4d2. Same pliki ignorowane raport nazywa po imieniu, a nie „niezacommitowaną zmianą”, której
+#      git status nie pokazuje (~/Work/.wt-qarun z qa/.auth/, 1.12.2026).
+out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_OPIS\"")
+grep -q 'notatki.md' <<<"$out" && ! grep -qiE 'uncommitted|niezacommit' <<<"$out" && ok "4d2 worktree: opis wymienia pliki ignorowane" || zle "4d2 worktree: $out"
+echo zmiana >"$T/wt/nowy.txt"
+out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_OPIS\"")
+grep -qiE 'uncommitted|niezacommit' <<<"$out" && ok "4d3 worktree: prawdziwa zmiana to niezacommitowana zmiana" || zle "4d3 worktree: $out"
+rm "$T/wt/nowy.txt"
 rm "$T/wt/notatki.md"; echo zepsuty >"$(git -C "$T/wt" rev-parse --path-format=absolute --git-path index)"
 [ "$(stan)" != zbedny ] && ok "4e worktree: uszkodzony index nie daje zbędnego" || zle "4e worktree: uszkodzony index dał zbędny"
 
