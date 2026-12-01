@@ -89,4 +89,9 @@ nowy; konfig 'BINARKA_GITHUB=narz wlasciciel/narz'; out=$(pokaz); kod=$?
 nowy; konfig 'BINARKA_GITHUB=../x a/b ^x$'; out=$(pokaz); kod=$?
 [ $kod -eq 2 ] && ok "K13b nazwa ze ścieżką odrzucona" || zle "K13b ($kod): $out"
 
+# K14. --config i --quarantine kończą się bez przebiegu, więc nie zostawiają pustego logu, który w rotacji wypchnąłby prawdziwy.
+nowy; pokaz >/dev/null; env -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$T/home" bash "$L/sweep" --quarantine >/dev/null 2>&1 </dev/null
+logi=$(find "$T/home/.local/state/cyrber-sweep" -name '*.log')
+[ -z "$logi" ] && ok "K14 bez pustych logów" || zle "K14 zostały: $logi"
+
 exit $wynik
