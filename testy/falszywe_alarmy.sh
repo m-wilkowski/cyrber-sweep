@@ -150,4 +150,12 @@ out=$(uruchom 'UZYCIE=$T/uzycie.tsv; UZYCIE_OD=$T/uzycie.od
     raport_aplikacji; echo "LISTA=$NIEUZYWANE_APLIKACJE"')
 grep -q "LISTA=okno nigdy" <<<"$out" && ! grep -q "usluga" <<<"$out" && ok "15 działająca usługa użytkownika to użycie" || zle "15: $out"
 
+# 16. Pakiet zainstalowany z pliku ma źródło @commandline (nubtap 0.3.0, 1.12.2026), a aktualizacje
+#     dostaje z repozytorium z pakietem o tej nazwie, więc to repozytorium nie jest puste.
+nowy; out=$(uruchom 'dnf() { case "$*" in *--installed*) printf "%s\n" "bash fedora" "nubtap @commandline" ;;
+        *"--repo copr-nubtap"*) echo nubtap ;; *--repo*) echo inny ;;
+        *repolist*) printf "%s\n" "repo id  repo name" "fedora  Fedora" "copr-nubtap  Copr" "copr-pusty  Copr" ;; esac; }
+    raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
+grep -qx 'PUSTE: copr-pusty' <<<"$out" && ok "16 repozytorium z aktualizacjami pakietu z pliku nie jest puste" || zle "16: $out"
+
 rm -rf "$S"/t.*; exit $wynik
