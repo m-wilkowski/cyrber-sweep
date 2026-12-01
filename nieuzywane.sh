@@ -176,8 +176,9 @@ raport_bez_aktualizacji() {
 # Włączone repozytoria, z których nie pochodzi żaden zainstalowany pakiet. Ustawia PUSTE_REPO.
 raport_pustych_repo() {
     echo "-- $(t 'Repositories without installed packages:')"
-    local zrodla repo
-    zrodla=$(dnf -C repoquery --installed --qf '%{name} %{from_repo}\n' 2>/dev/null | awk '{ print $2 }' | sort -u)
+    local zainstalowane zrodla repo
+    zainstalowane=$(dnf -C repoquery --installed --qf '%{name} %{from_repo}\n' 2>/dev/null)
+    zrodla=$(awk '{ print $2 }' <<<"$zainstalowane" | sort -u)
     PUSTE_REPO=()
     for repo in $(dnf -C repolist --enabled 2>/dev/null | awk 'NR > 1 { print $1 }'); do
         # fedora i updates to repozytoria systemu: przed pierwszą aktualizacją nic nie pochodzi z updates,
@@ -187,6 +188,10 @@ raport_pustych_repo() {
         grep -qx -- "$repo" <<<"$zrodla" && continue
         grep -qx -- "${repo%-updates}" <<<"$zrodla" && continue
         grep -qx -- "$repo-updates" <<<"$zrodla" && continue
+        # Pakiet zainstalowany z pliku ma źródło @commandline, a aktualizacje dostaje z repozytorium,
+        # które ma pakiet o tej samej nazwie (nubtap z COPR-a).
+        dnf -C repoquery --available --repo "$repo" --qf '%{name}\n' 2>/dev/null |
+            grep -qxFf <(awk '{ print $1 }' <<<"$zainstalowane") && continue
         PUSTE_REPO+=("$repo")
         echo "   $repo"
     done
