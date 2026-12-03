@@ -1,5 +1,9 @@
 # Zmiany
 
+## 0.1.5 (03.12.2026)
+
+- Gdy GitLab nie odda którejś strony listy merge requestów, raport worktree pokazuje „stan PR nieznany” zamiast fałszywego „bez PR”, a worktree zostaje na dysku do następnego przebiegu.
+
 ## 0.1.4 (01.12.2026)
 
 - Wywołania kończące się przed przebiegiem, takie jak `--config`, `--quarantine` albo start bez terminala, nie zostawiają pustego pliku w katalogu logów, więc nie wypychają z rotacji logów prawdziwych przebiegów.

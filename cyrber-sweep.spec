@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.4
+Version:        0.1.5
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -39,6 +39,9 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_prefix}/lib/%{name}/
 
 %changelog
+* Thu Dec 03 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.5-1
+- Unknown PR state instead of "no PR" when a GitLab merge request page fails
+
 * Tue Dec 01 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.4-1
 - No empty log file from runs that exit before the sweep starts
 
