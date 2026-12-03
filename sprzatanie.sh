@@ -198,13 +198,14 @@ stan_galezi() {
             jako_wlasciciel gh pr list --state all --limit 500 --json state,headRefName,headRefOid,number \
                 --jq '.[] | [(.state | ascii_downcase), .headRefName, .headRefOid, "#\(.number)"] | @tsv'
         else
-            for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json; done |
+            # Awaria jednej strony daje niepełną listę i fałszywe „bez PR”, więc przerywa całość.
+            strony=$(for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json || exit 1; done) &&
                 python3 -Ic 'import json,sys
 s, i, d = sys.stdin.read(), 0, json.JSONDecoder()
 while (i := s.find("[", i)) >= 0:
     lista, i = d.raw_decode(s, i)
     for m in lista:
-        print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")'
+        print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
         fi 2>/dev/null) || WT_PR[$WT_REPO]=""
     fi
     wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
