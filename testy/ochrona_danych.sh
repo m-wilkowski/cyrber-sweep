@@ -63,6 +63,14 @@ nowy; mkdir -p "$T/home/.config/cyrber-sweep" "$T/home/.local/share/cyrber-sweep
 out=$(HOME=$T/home bash -c "$zaladuj; osierocone_katalogi")
 ! grep -q cyrber-sweep <<<"$out" && grep -q obcy-program <<<"$out" && ok "4f własne katalogi nie są sierotami" || zle "4f własne katalogi uznane za sieroty: $out"
 
+# 4g. Jedna strona glab mr list pada: niepełna lista MR-ów to stan nieznany, a nie „bez PR”
+#     (sweep 03.12.2026 08:45 podał 17 worktree SOAR bez MR, choć !328 istniał).
+nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+git -C "$T/repo" remote add origin https://gitlab.example.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b zadanie "$T/wt" 2>/dev/null
+out=$(bash -c "$zaladuj; glab() { case \"\$*\" in *'-p 1 '*) echo '[{\"state\":\"merged\",\"source_branch\":\"inna\",\"sha\":\"0\",\"iid\":1}]' ;; *) return 1 ;; esac; }
+    stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+grep -qxE 'w_toku\|(stan PR nieznany|PR state unknown)' <<<"$out" && ok "4g worktree: awaria strony glab to stan nieznany" || zle "4g worktree: $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"
