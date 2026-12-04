@@ -1585,3 +1585,10 @@ msgstr "pliki innego właściciela, np. roota z kontenera"
 
 msgid "download trend"
 msgstr "trend pobierania"
+
+#, sh-printf-format
+msgid "%d item needs attention"
+msgid_plural "%d items need attention"
+msgstr[0] "%d sprawa wymaga uwagi"
+msgstr[1] "%d sprawy wymagają uwagi"
+msgstr[2] "%d spraw wymaga uwagi"

@@ -24,6 +24,9 @@ lib="$P/lib/cyrber-sweep"
     [ -f "$lib/cyrber-logo.txt" ] && [ ! -e "$lib/install.sh" ] && [ "$(readlink "$P/bin/sweep")" = "$lib/sweep" ] &&
     ok "I1 install.sh: pliki, uprawnienia i dowiązanie" || zle "I1 install.sh: $(ls -lR "$P" 2>&1 | head -20)"
 unshare -r bash -c '[ "$(stat -c %u "$1/wspolne.sh")" = 0 ]' _ "$lib" && ok "I1b właściciel root" || zle "I1b właściciel inny niż root"
+# I1f. Ikona i skrót w menu w $PREFIX/share, gdzie szuka ich GNOME.
+[ -f "$P/share/icons/hicolor/scalable/apps/cyrber-sweep.svg" ] && grep -q '^Icon=cyrber-sweep$' "$P/share/applications/cyrber-sweep.desktop" 2>/dev/null &&
+    ok "I1f ikona i skrót w menu" || zle "I1f brak ikony albo skrótu: $(ls -R "$P/share" 2>&1 | head)"
 # I1d. Instalacja bez ostrzeżeń na stderr (msgfmt --check wymagał pól nagłówka bez znaczenia dla tłumaczeń).
 [ -z "$bledy_instalacji" ] && ok "I1d instalacja bez ostrzeżeń" || zle "I1d: $bledy_instalacji"
 # I1c. Tłumaczenia w $PREFIX/share/locale, gdzie zainstalowany sweep szuka ich bez TEXTDOMAINDIR.
