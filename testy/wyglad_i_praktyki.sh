@@ -107,4 +107,12 @@ ff=$(uruchom 'fastfetch() { command cat "$2"; }; obraz_maszyny() { printf "Dysk\
 [ "$kolumny" = 1 ] && grep -q 'Bezpieczeństwo zapora' <<<"$ff" && grep -q 'System         dnf' <<<"$ff" &&
     grep -q '  Dysk           {#}1 GB' <<<"$ff" && ok "W20d długa etykieta wyrównana" || zle "W20d: $out $(grep -E 'zapora|dnf|Dysk' <<<"$ff")"
 
+# W21. Pomiar sieci z bieżącego przebiegu w obrazie maszyny, jasnym tekstem (04.12.2026: szary wiersz ✓ ginął).
+nowy; printf 'data;x\n%s;wired;0.6;7.797;0;11;562;302;mac\n' "$(date '+%F %H:%M')" >"$T/siec.csv"
+out=$(uruchom 'nmcli() { echo "wired:802-3-ethernet:enp1s0"; }; obraz_maszyny' | grep '^Sieć')
+grep -q '↓ 562 ↑ 302 Mb/s · ping 7,8 ms' <<<"$out" && ok "W21a pomiar w obrazie maszyny" || zle "W21a: $out"
+nowy; printf 'data;x\n2026-01-01 10:00;wired;0.6;7.797;0;11;562;302;mac\n' >"$T/siec.csv"
+out=$(uruchom 'nmcli() { echo "wired:802-3-ethernet:enp1s0"; }; obraz_maszyny' | grep '^Sieć')
+grep -q '↓' <<<"$out" && zle "W21b stary pomiar w obrazie maszyny: $out" || ok "W21b bez pomiaru z innego przebiegu"
+
 rm -rf "$S"/t.*; exit $wynik
