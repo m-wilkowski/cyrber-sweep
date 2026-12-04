@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.5
+Version:        0.1.6
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -41,6 +41,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_datadir}/applications/%{name}.desktop
 
 %changelog
+* Fri Dec 04 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.6-1
+- Icon, menu entry and a notification when something needs attention
+- Current ping and speed in the summary network row
+- Fewer false SELinux warnings and no fresh backup copies reported as old
+
 * Thu Dec 03 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.5-1
 - Unknown PR state instead of "no PR" when a GitLab merge request page fails
 

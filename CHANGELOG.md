@@ -1,5 +1,13 @@
 # Zmiany
 
+## 0.1.6 (04.12.2026)
+
+- Ikona w stylu pozostałych aplikacji i skrót „Cyrber Sweep” w menu, który uruchamia przegląd w terminalu.
+- Po przebiegu z uwagami albo błędami sweep wysyła powiadomienie z ikoną i listą obszarów, a po czystym przebiegu nie wysyła nic.
+- Ping i prędkość łącza z bieżącego pomiaru stoją w podsumowaniu jasnym tekstem, w wierszu Sieć, a wiersz wyniku pokazuje stan łącza i trend pobierania.
+- Odmowy SELinux dla `pasta` przy katalogach z PATH oraz dla journald i zram-generator przy starcie systemu nie dają już uwagi.
+- Kopia zrobiona przez `cp -p` nie trafia do starych kopii, bo wiek liczy się także od dnia jej powstania.
+
 ## 0.1.5 (03.12.2026)
 
 - Gdy GitLab nie odda którejś strony listy merge requestów, raport worktree pokazuje „stan PR nieznany” zamiast fałszywego „bez PR”, a worktree zostaje na dysku do następnego przebiegu.
