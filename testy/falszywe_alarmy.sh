@@ -158,4 +158,15 @@ nowy; out=$(uruchom 'dnf() { case "$*" in *--installed*) printf "%s\n" "bash fed
     raport_pustych_repo; echo "PUSTE: ${PUSTE_REPO[*]}"')
 grep -qx 'PUSTE: copr-pusty' <<<"$out" && ok "16 repozytorium z aktualizacjami pakietu z pliku nie jest puste" || zle "16: $out"
 
+# 17. Znany szum SELinux z 04.12.2026: pasta przeszukuje katalogi z PATH (home_bin_t), a journald
+# i zram-generator przy starcie dostają odmowę na /dev/kmsg, zanim udev nada etykiety (device_t).
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for p in "pasta.avx2 home_bin_t pasta_t" "systemd-journal device_t syslogd_t" "zram-generator device_t systemd_zram_generator_t"; do
+    set -- $p; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; done; }; kontrola_selinux')
+grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "17 znany szum SELinux bez uwagi" || zle "17 znany szum SELinux jako uwaga: $out"
+
+# 18. Kopia zrobiona dziś przez cp -p ma datę modyfikacji oryginału, a nie jest stara (04.12.2026: sześć kopii z 02.12).
+nowy; mkdir -p "$T/home/.config" "$T/home/.local/share"; touch -d '90 days ago' "$T/home/.config/a.bak-20261202"
+out=$(HOME=$T/home uruchom 'raport_starych_kopii')
+grep -q 'a.bak' <<<"$out" && zle "18 świeża kopia jako stara: $out" || ok "18 świeża kopia ze starą datą modyfikacji pominięta"
+
 rm -rf "$S"/t.*; exit $wynik

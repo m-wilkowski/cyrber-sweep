@@ -296,16 +296,17 @@ raport_osieroconych() {
     fi
 }
 
-# Kopie zapasowe plików konfiguracji (.bak, .orig, .old, ~, .rej) starsze niż 30 dni. Wewnętrzne
+# Kopie zapasowe plików konfiguracji (.bak, .orig, .old, ~, .rej) starsze niż 30 dni, licząc też od
+# powstania kopii (ctime), bo cp -p zachowuje datę oryginału (04.12.2026: kopie z 02.12 jako wrześniowe). Wewnętrzne
 # pliki aplikacji (LOG.old Chromium/Electron) i katalogi programów pomija. Ustawia STARE_KOPIE.
 raport_starych_kopii() {
     echo "-- $(t 'Old copies of configuration files (over 30 days):')"
     mapfile -t STARE_KOPIE < <(find "$HOME/.config" "$HOME/.local/share" "$HOME/bin" "$HOME/.bashrc.d" /usr/local -maxdepth 4 \
         \( -name '*.bak' -o -name '*.bak-*' -o -name '*.bak.*' -o -name '*.orig' -o -name '*.rej' -o -name '*~' -o -name '*-backup-20[0-9][0-9]*' \) \
-        -mtime +30 -not -path '*/node_modules/*' -not -path '*/site-packages/*' -not -path '*/uv/*' \
+        -mtime +30 -ctime +30 -not -path '*/node_modules/*' -not -path '*/site-packages/*' -not -path '*/uv/*' \
         -not -path '*/chromium/*' -not -path '*/Session Storage/*' -not -path '*/cyrber-sweep/kopie/*' 2>/dev/null | sort)
     local f
-    for f in "${STARE_KOPIE[@]}"; do echo "   ${f/#$HOME/\~} ($(date -r "$f" "+$(t '%%F')"))"; done
+    for f in "${STARE_KOPIE[@]}"; do echo "   ${f/#$HOME/\~} ($(date -d "@$(stat -c %Z "$f")" "+$(t '%%F')"))"; done
     [ ${#STARE_KOPIE[@]} -gt 0 ] || echo "   $ZN_BRAK"
 }
 
