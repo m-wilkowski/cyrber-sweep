@@ -37,6 +37,8 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %doc README.md README.en.md CHANGELOG.md
 %{_bindir}/sweep
 %{_prefix}/lib/%{name}/
+%{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
+%{_datadir}/applications/%{name}.desktop
 
 %changelog
 * Thu Dec 03 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.5-1

@@ -47,4 +47,10 @@ kolejnosc=$(grep -nE 'Worktree gita|otwarty 1$|otwarty 200$|200 w toku' "$T/log"
 [ "$kolejnosc" = "-- Worktree gita:|   otwarty 1|   otwarty 200|   200 w toku|" ] && ! grep -q otwarty <<<"$out" && grep -q '200 w toku' <<<"$out" \
     && ok "G9 linie tylko do logu na swoim miejscu" || zle "G9 kolejność w logu: $kolejnosc; ekran: $(head -3 <<<"$out")"
 
+# G10. Powiadomienie z ikoną Cyrber Sweep tylko wtedy, gdy coś wymaga uwagi (04.12.2026).
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*"; }; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
+grep -q 'POWIADOMIENIE .*-i cyrber-sweep.*2 .*Bezpieczeństwo' <<<"$out" && ok "G10a powiadomienie z ikoną" || zle "G10a: $out"
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*"; }; wynik ok Kopia "restic"; powiadom')
+[ -z "$out" ] && ok "G10b bez uwag bez powiadomienia" || zle "G10b: $out"
+
 rm -rf "$S"/t.*; exit $wynik

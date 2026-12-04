@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cyrber Sweep
+Comment=Update, clean up and check the system
+Comment[pl]=Aktualizacja, sprzątanie i kontrola systemu
+Exec=sweep
+Icon=cyrber-sweep
+Terminal=true
+Categories=System;
+Keywords=update;cleanup;maintenance;
+Keywords[pl]=aktualizacja;sprzątanie;porządki;

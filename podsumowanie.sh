@@ -179,6 +179,19 @@ PY
     rm -f -- "$konfig"
 }
 
+# powiadom: dymek z ikoną Cyrber Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
+# i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła.
+powiadom() {
+    local etykiety ile
+    etykiety=$(posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2 }')
+    ile=$(( $(grep -c . <<<"$etykiety") + ${#BLEDY[@]} ))
+    [ "$ile" -gt 0 ] && command -v notify-send >/dev/null || return 0
+    [ ${#BLEDY[@]} -gt 0 ] && etykiety+=$'\n'$(t Errors)
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus" jako_wlasciciel \
+        notify-send -a "Cyrber Sweep" -i cyrber-sweep "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" \
+        "$(grep . <<<"$etykiety" | paste -sd, | sed 's/,/, /g')"
+}
+
 pokaz_podsumowanie() {
     [ ${#BLEDY[@]} -gt 0 ] && wynik blad Błędy "$(tn ${#BLEDY[@]} '%d error, list in the panel above' '%d errors, list in the panel above' ${#BLEDY[@]})"
     { echo "$(t 'Run:') $(naglowek_przebiegu)"; wyniki_tekstem; [ ${#BLEDY[@]} -gt 0 ] && printf '   %s\n' "${BLEDY[@]}"; } >>"$LOG"
@@ -192,4 +205,5 @@ pokaz_podsumowanie() {
     fi
     [ -n "${MIGAWKA_POST:-}" ] && printf '%s%s%s\n' "$SZARY" "$(t 'File changes: sudo snapper -c root status %s..%s' "$MIGAWKA_PRE" "$MIGAWKA_POST")" "$ZWYKLY"
     printf '%sLog: %s%s\n' "$SZARY" "${LOG_CEL:-$LOG}" "$ZWYKLY"
+    powiadom
 }
