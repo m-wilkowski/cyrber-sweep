@@ -316,9 +316,9 @@ print("%s, %s (AS%s), %s %s" % (d["clientIp"], d.get("asOrganization", "?"), d.g
     zapisz_historie_sieci "$lacze;$r_sr;$i_sr;$i_strata;$dns_ms;${pobieranie:--};${wysylanie:--};$siec_id"
 
     local opis_wyniku
-    opis_wyniku="$lacze, $krotko, ping $(liczba "$i_sr") ms"
-    [ -n "$pobieranie" ] && opis_wyniku="$opis_wyniku, ↓ $pobieranie Mb/s $(wykres "$(historia_predkosci "$lacze" "$siec_id")")"
-    [ -n "$wysylanie" ] && opis_wyniku="$opis_wyniku, ↑ $wysylanie Mb/s"
+    # Liczby z pomiaru pokazuje obraz maszyny w podsumowaniu, tu zostaje stan łącza i trend pobierania.
+    opis_wyniku="$lacze, $krotko"
+    [ -n "$pobieranie" ] && opis_wyniku="$opis_wyniku, $(t 'download trend') $(wykres "$(historia_predkosci "$lacze" "$siec_id")")"
     if [ "$UWAGI" -gt 0 ]; then
         wynik uwaga Sieć "$opis_wyniku; $(tn "$UWAGI" '%d warning' '%d warnings' "$UWAGI")" "$(printf '%s; ' "${UWAGI_TEKSTY[@]}" | sed 's/; $//')"
     else

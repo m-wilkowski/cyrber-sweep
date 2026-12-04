@@ -1582,3 +1582,6 @@ msgstr[2] "%d obrazów Podmana"
 
 msgid "files of another owner, e.g. root from a container"
 msgstr "pliki innego właściciela, np. roota z kontenera"
+
+msgid "download trend"
+msgstr "trend pobierania"

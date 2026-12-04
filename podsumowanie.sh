@@ -25,7 +25,7 @@ posortowane_wyniki() {
 
 # Obraz maszyny w pięciu liniach „etykieta<TAB>tekst”.
 obraz_maszyny() {
-    local wersja jadro gnome mesa cpu ram zajete uzyte calosc procent pasek bat siec
+    local wersja jadro gnome mesa cpu ram zajete uzyte calosc procent pasek bat siec pomiar pob wys png
     wersja=$(. /etc/os-release && echo "$VERSION_ID")
     jadro=$(uname -r | cut -d- -f1)
     gnome=$(gnome-shell --version 2>/dev/null | awk '{ print $3 }')
@@ -65,6 +65,10 @@ obraz_maszyny() {
                     break ;;
             esac
         done)
+    # Pomiar z tego przebiegu jasnym tekstem: wiersz ✓ Sieć jest szary i liczby w nim ginęły (04.12.2026).
+    pomiar=$([ -f "$HISTORIA_SIECI" ] && tail -1 "$HISTORIA_SIECI" |
+        awk -F';' -v od="$(date -d "-$SECONDS sec" '+%F %H:%M')" '$1 >= od && $7 ~ /^[0-9]+$/ { print $7, $8, $4 }')
+    [ -n "$pomiar" ] && read -r pob wys png <<<"$pomiar" && siec="$siec · ↓ $pob ↑ $wys Mb/s · ping $(liczba "$png") ms"
     printf '%s\t%s\n' "$(t Network)" "${siec:-$(t 'no connection')}"
 }
 
