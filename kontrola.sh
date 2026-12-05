@@ -231,6 +231,9 @@ kontrola_kopii() {
     fi
 }
 
+# Akcja dnf5, która robi migawki pre/post przy każdej transakcji.
+AKCJE_SNAPPERA=/etc/dnf/libdnf5-plugins/actions.d/snapper.actions
+
 # Jedna linia zamiast tabeli: liczba migawek, ostatnia migawka i ostatnia para sweep.
 kontrola_migawek() {
     local lista
@@ -253,8 +256,8 @@ kontrola_migawek() {
             END { printf "-- %s %d, %s\n", migawki, n, (nr == nr_pary ? ostatnia_para " " para : ostatnia " " ost (para ? "; " para_sweep " " para : "")) }' <<<"$lista"
     fi
     # Hook jest ręczny, żaden pakiet go nie pilnuje; upgrade Fedory może go zgubić.
-    [ -f /etc/dnf/libdnf5-plugins/actions.d/snapper.actions ] ||
-        uwaga_stanu Bezpieczeństwo "$(t 'dnf does not take pre/post snapshots (no %s)' /etc/dnf/libdnf5-plugins/actions.d/snapper.actions)"
+    [ -f "$AKCJE_SNAPPERA" ] ||
+        uwaga_stanu Bezpieczeństwo "$(t 'dnf does not take pre/post snapshots (no %s)' "$AKCJE_SNAPPERA")"
 }
 
 # SELinux w trybie enforcing, odmowy z doby według procesu. 16-18.10.2026 snapperd zebrał
