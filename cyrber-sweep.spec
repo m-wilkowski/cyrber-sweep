@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.6
+Version:        0.1.7
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -41,6 +41,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_datadir}/applications/%{name}.desktop
 
 %changelog
+* Sat Dec 05 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.7-1
+- Fewer false SELinux warnings (AMD NPU /dev/accel, pasta through ~/.local)
+- Crashes of programs built in the home directory no longer raise a health warning
+- Sweep no longer suggests uninstalling itself
+
 * Fri Dec 04 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.6-1
 - Icon, menu entry and a notification when something needs attention
 - Current ping and speed in the summary network row
