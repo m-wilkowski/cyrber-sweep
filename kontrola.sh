@@ -284,14 +284,14 @@ kontrola_selinux() {
     # Czwarty: pasta/passt (sieć rootless podmana) przy zatrzymaniu kontenera wysyła sigkill
     # do procesu unconfined_t i obrywa odmowę pasta_t → unconfined_t. Kontener i tak gaśnie,
     # to znana kosmetyczna luka container-selinux (04.11.2026, 74 odmowy po dniu z kontenerami).
-    # Piąty: ta sama pasta przeszukuje katalogi z PATH (home_bin_t). Szósty: journald i zram-generator
+    # Piąty: ta sama pasta przeszukuje katalogi z PATH (home_bin_t, a po drodze ~/.local z gconf_home_t). Szósty: journald i zram-generator
     # przy starcie sięgają do /dev/kmsg, zanim udev nada mu etykietę (device_t). Oba 04.12.2026.
     # Siódmy: procesy unconfined_t czytają katalog /dev/accel z NPU AMD (accelerator_device_t),
     # czego polityka Fedory 45 nie przewiduje (05.12.2026, Claude Code i ls).
     local inne
     inne=$(awk '!($2 == "snapperd" || $3 == "container_init_t" || $4 == "container_init_t" ||
                   ($3 == "container_runtime_t" && $4 == "unconfined_t") ||
-                  ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t")) ||
+                  ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t" || $3 == "gconf_home_t")) ||
                   ($3 == "device_t" && ($4 == "syslogd_t" || $4 == "systemd_zram_generator_t")) ||
                   ($3 == "accelerator_device_t" && $4 == "unconfined_t"))' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).

@@ -191,4 +191,8 @@ printf '%s' "$zrzuty" >"$T/zrzuty.json"
 out=$(HOME=$T/dom uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
 grep -q '3× .*proj-tests (w budowie' <<<"$out" && ! grep -q 'pada regularnie' <<<"$out" && ok "21 awarie budowy w toku bez uwagi" || zle "21: $out"
 
+# 22. Pasta idzie do ~/.local/bin z PATH przez ~/.local, które polityka etykietuje gconf_home_t (05.12.2026).
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { echo "audit: avc:  denied { search } comm=\"pasta.avx2\" scontext=u:r:pasta_t:s0 tcontext=u:object_r:gconf_home_t:s0"; }; kontrola_selinux')
+grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "22 pasta przez ~/.local bez uwagi" || zle "22 pasta przez ~/.local jako uwaga: $out"
+
 rm -rf "$S"/t.*; exit $wynik
