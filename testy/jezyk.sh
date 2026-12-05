@@ -13,6 +13,8 @@ export PATH=$S/bin:$PATH
 # wspolne.sh bierze token z `gh auth token` (pęk kluczy przez D-Bus), a gpg, dnf, flatpak i uv piszą
 # w ~/.gnupg i katalogach XDG. Test nie może czytać tokenu ani zapisywać poza swoim katalogiem.
 printf '#!/bin/sh\nexit 1\n' >"$S/bin/gh"; chmod +x "$S/bin/gh"
+# Prawdziwy flatpak pyta o zainstalowane aplikacje przez systemową szynę D-Bus, a atrapa ich nie ma.
+printf '#!/bin/sh\n' >"$S/bin/flatpak"; chmod +x "$S/bin/flatpak"
 mkdir -p -m 700 "$S/gnupg"
 export GNUPGHOME=$S/gnupg XDG_STATE_HOME=$S/state XDG_CACHE_HOME=$S/cache XDG_DATA_HOME=$S/data
 # Tryb pkexec w sweep ustawia stały PATH bez atrapy gh, więc szyna sesji też wskazuje pustkę.

@@ -6,7 +6,7 @@ L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap '
 # Konfiguracja i wtyczki z prawdziwego ~ nie mogą trafić do testów.
 export XDG_CONFIG_HOME="$S/config"
 ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
-B=$S/bin; mkdir -p "$B" "$S/dom/.config/obcy-program" "$S/dom/.zzpolecenie"
+B=$S/bin; mkdir -p "$B" "$S/dom/.config/obcy-program" "$S/dom/.zzpolecenie"; rm "$B/flatpak"
 for p in /usr/bin/* /usr/sbin/*; do
     case ${p##*/} in flatpak|fwupdmgr|python3) continue ;; esac
     [ -L "$B/${p##*/}" ] || ln -s "$p" "$B/${p##*/}"
