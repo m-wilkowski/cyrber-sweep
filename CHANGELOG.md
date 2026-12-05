@@ -1,5 +1,11 @@
 # Zmiany
 
+## 0.1.7 (05.12.2026)
+
+- Odmowy SELinux przy odczycie katalogu `/dev/accel` z NPU AMD przez programy użytkownika oraz przy przejściu `pasta` przez `~/.local` nie dają już uwagi.
+- Awarie programów budowanych w katalogu domowym (katalogi `build/` i `target/`) zostają na liście z dopiskiem „w budowie”, ale nie dają uwagi „pada regularnie”.
+- Sweep nie proponuje odinstalowania samego siebie, gdy uruchamiasz go poleceniem w terminalu zamiast skrótu z menu.
+
 ## 0.1.6 (04.12.2026)
 
 - Ikona w stylu pozostałych aplikacji i skrót „Cyrber Sweep” w menu, który uruchamia przegląd w terminalu.
