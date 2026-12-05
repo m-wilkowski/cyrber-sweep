@@ -89,7 +89,7 @@ predkosc='curl() { case "$*" in *speed.cloudflare*) cat >/dev/null 2>&1 </dev/nu
 out=$(uruchom "$siec; $predkosc; raport_sieci")
 grep -q 'wolniej niż zwykle' <<<"$out" && grep -q 'UWAGA: pobieranie' <<<"$out" && zle "12a uwaga po jednym wolnym pomiarze" || ok "12a jeden wolny pomiar bez uwagi"
 out=$(uruchom "$siec; $predkosc; raport_sieci")
-grep -q 'UWAGA: pobieranie' <<<"$out" && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi"
+grep -q 'UWAGA: pobieranie' <<<"$out" && w_pods '^uwaga\tSieć\t.*pobieranie' && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi albo bez wpisu w podsumowaniu"
 
 # 13. Świeża Fedora: przed pierwszą aktualizacją żaden pakiet nie pochodzi z updates, a Sweep nie może
 #     proponować wyłączenia repozytorium poprawek systemu. Puste repozytorium spoza Fedory zostaje na liście.
