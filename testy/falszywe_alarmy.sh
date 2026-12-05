@@ -183,4 +183,12 @@ out=$(uruchom 'UZYCIE=$T/uzycie.tsv; UZYCIE_OD=$T/uzycie.od
     rpm() { :; }; raport_aplikacji; echo "LISTA=$NIEUZYWANE_APLIKACJE"')
 grep -q "LISTA=okno nigdy" <<<"$out" && ! grep -q "cyrber-sweep" <<<"$out" && ok "20 sweep nie ocenia sam siebie" || zle "20: $out"
 
+# 21. Binarka testowa z katalogu budowania pod ~ (logitune-tests, 10× SIGSEGV 02-05.12.2026) to praca
+#     nad kodem, a nie zdrowie systemu: zostaje na liście awarii, ale bez „pada regularnie”.
+nowy; teraz=$(date +%s); mkdir -p "$T/dom/proj/build/tests"; printf '#!/bin/sh\n' >"$T/dom/proj/build/tests/proj-tests"
+zrzuty=""; for d in 3 0 0; do zrzuty+="{\"COREDUMP_EXE\":\"$T/dom/proj/build/tests/proj-tests\",\"COREDUMP_CGROUP\":\"/user.slice\",\"COREDUMP_TIMESTAMP\":\"$(( (teraz - d * 86400 - 60) * 1000000 ))\"}"$'\n'; done
+printf '%s' "$zrzuty" >"$T/zrzuty.json"
+out=$(HOME=$T/dom uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q '3× .*proj-tests (w budowie' <<<"$out" && ! grep -q 'pada regularnie' <<<"$out" && ok "21 awarie budowy w toku bez uwagi" || zle "21: $out"
+
 rm -rf "$S"/t.*; exit $wynik

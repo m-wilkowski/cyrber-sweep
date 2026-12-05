@@ -1016,6 +1016,9 @@ msgstr "%%s dni z awariami"
 msgid "in a container, "
 msgstr "w kontenerze, "
 
+msgid "in a build, "
+msgstr "w budowie, "
+
 msgid "crashes regularly: %s, details: coredumpctl info NAME"
 msgstr "pada regularnie: %s, szczegóły: coredumpctl info NAZWA"
 
