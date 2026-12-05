@@ -1,0 +1,96 @@
+#!/bin/bash
+# Każda uwaga kroku 4 trafia do podsumowania: atrapa wywołuje jedną przyczynę, a test szuka wpisu
+# „uwaga” w pliku podsumowania. Przegląd 05.12.2026 pokazał 20 uwag, których wyłączenie w kodzie
+# żaden test nie zauważał.
+L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
+. "$L/testy/jezyk.sh"
+export XDG_CONFIG_HOME="$S/config"
+ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
+nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
+uruchom() {  # uruchom KOD: moduły w czystym bash z plikami w $T, potem KOD
+    bash -c 'unset GITHUB_TOKEN; export LOG=$T/log PODSUMOWANIE=$T/pods KATALOG_LOGOW=$T HISTORIA_SIECI=$T/siec.csv
+        BEZ_PREDKOSCI=1; set -u; for m in '"$L"'/*.sh; do . "$m"; done
+        blad() { echo "BLAD: $*"; }; '"$1" 2>&1
+}
+# sprawdz NAZWA WZORZEC: wpis w podsumowaniu pasuje do wzorca (grep -P), inaczej FAIL z wyjściem i plikiem.
+sprawdz() { grep -qP "$2" "$T/pods" 2>/dev/null && ok "$1" || zle "$1: $out | $(cat "$T/pods" 2>/dev/null)"; }
+
+# U1. Bezpieczeństwo: odmowa SELinux spoza znanych przypadków.
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }
+    journalctl() { echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0"; }; kontrola_selinux')
+sprawdz "U1 nieznana odmowa SELinux" '^uwaga\tBezpieczeństwo\t.*SELinux'
+
+# U2. Bezpieczeństwo: snapper ma konfigurację root, ale nie pokazuje migawek.
+nowy; out=$(uruchom 'sudo() { [ "$*" = "snapper -c root get-config" ]; }; kontrola_migawek')
+sprawdz "U2 snapper bez migawek" '^uwaga\tBezpieczeństwo\t.*sudo snapper -c root list'
+
+# U3. Bezpieczeństwo: dnf nie odpowiada przy sprawdzaniu poprawek.
+nowy; out=$(uruchom 'firewall-cmd() { echo running; }; dnf() { return 1; }; kontrola_zapory')
+sprawdz "U3 awaria sprawdzenia poprawek" '^uwaga\tBezpieczeństwo\t.*updateinfo'
+
+# U4-U8. Kopia: każda gałąź oceny kopii restic daje uwagę.
+kopia() {  # kopia GODZIN_TEMU KOD [SPRAWDZENIE]: usługa backup-restic, wpis w dzienniku i plik restic-check
+    nowy; mkdir -p "$T/dom/.config/systemd/user" "$T/dom/.local/state"; touch "$T/dom/.config/systemd/user/backup-restic.service"
+    [ -n "${3:-}" ] && echo "$3" >"$T/dom/.local/state/restic-check"
+    [ "$1" = brak ] && wpis=: || wpis="echo \"\$(( \$(date +%s) - $1 * 3600 )).0 host backup: Kopia zakończona (kod $2)\""
+    out=$(HOME=$T/dom uruchom "UID_WLASCICIELA=1000; systemctl_uz() { :; }; journalctl() { $wpis; }; kontrola_kopii")
+}
+kopia brak 0; sprawdz "U4 brak śladu kopii w dzienniku" '^uwaga\tKopia\t'
+kopia 72 0; sprawdz "U5 kopia sprzed 3 dni" '^uwaga\tKopia\trestic 72'
+kopia 1 1; sprawdz "U6 kopia z kodem błędu" '^uwaga\tKopia\trestic .* 1'
+kopia 1 0 "$(date +%s) 1"; sprawdz "U7 błąd restic check" '^uwaga\tKopia\trestic check'
+kopia 1 0 "$(date -d '-20 days' +%s) 0"; sprawdz "U8 stare restic check" '^uwaga\tKopia\trestic check .*20'
+
+# U9-U12. Restart: nowe jądro, sam firmware, długa i krótka lista pakietów.
+restart() {  # restart PAKIET...: needs-restarting -r zgłasza te pakiety
+    nowy; printf '  * %s\n' "$@" >"$T/pakiety"
+    out=$(uruchom 'sudo() { shift 2; "$@"; }
+        dnf() { echo "Core libraries or services have been updated since boot-up:"; cat "$T/pakiety"; echo; echo "Reboot is required to fully utilize these updates."; }
+        rpm() { [ "$1" = -q ] && echo 7.4.0-1.fc45.x86_64; return 0; }; kontrola_restartu')
+}
+restart kernel-core; sprawdz "U9 restart po nowym jądrze" '^uwaga\tRestart\t.*7\.4\.0'
+restart linux-firmware amd-gpu-firmware; sprawdz "U10 restart po firmware" '^uwaga\tRestart\t.*2'
+restart glibc systemd dbus-broker mesa-libGL pipewire; sprawdz "U11 restart po wielu pakietach" '^uwaga\tRestart\t.*glibc, systemd, dbus-broker.*2'
+restart glibc systemd; sprawdz "U12 restart po dwóch pakietach" '^uwaga\tRestart\t.*glibc, systemd'
+
+# U13. Zdrowie: akmod bez modułu dla najnowszego jądra.
+nowy; out=$(uruchom 'sudo() { shift 2; "$@"; }; dnf() { echo "Reboot should not be necessary."; }
+    rpm() { case "$1" in -q) [ "$2" = --qf ] && echo 7.4.0-1.fc45.x86_64 || return 1 ;; -qa) [ "$4" = "akmod-*" ] && echo akmod-nvidia ;; esac; }
+    kontrola_restartu')
+sprawdz "U13 brak kmod dla nowego jądra" '^uwaga\tZdrowie\t.*kmod-nvidia'
+
+# U14-U15. Zdrowie: błędy btrfs i brak wyniku scrubu.
+nowy; out=$(uruchom 'lsblk() { :; }; sudo() { case "$*" in "btrfs device stats -c /") return 1 ;;
+        "btrfs device stats /") echo "[/dev/nvme0n1p3].write_io_errs 3" ;;
+        "btrfs scrub status /") printf "Scrub started: %s\nError summary: no errors found\n" "$(date "+%F %T")" ;; esac; }; raport_dyskow')
+sprawdz "U14 błędy btrfs" '^uwaga\tZdrowie\tbtrfs /'
+nowy; out=$(uruchom 'lsblk() { :; }; sudo() { :; }; raport_dyskow')
+sprawdz "U15 scrub bez wyniku" '^uwaga\tZdrowie\tbtrfs scrub'
+
+# U16. Zdrowie: dziennik krótszy niż tydzień, z procesem, który pisze najwięcej.
+nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date +%s) - 2 * 86400 )).0 host a: b" ;;
+        *--disk-usage*) echo "Archived and active journals take up 10.0M in the file system." ;;
+        *) echo "Dec 05 10:00:00 host gaduła[1]: linia" ;; esac; }; kontrola_dziennika')
+sprawdz "U16 krótki dziennik" '^uwaga\tZdrowie\t.*gaduła'
+
+# U17. Zdrowie: mniej niż 10% miejsca na dysku (pozostałe sprawdzenia zdrowia wyłączone).
+nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
+    raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }
+    df() { echo "Source Avail Size Mounted"; echo "/dev/nvme0n1p3 5000000000 100000000000 /"; }; kontrola_zdrowia')
+sprawdz "U17 mało miejsca na dysku" '^uwaga\tZdrowie\t.*/'
+
+# U18. Zależności: dnf check zgłasza problem.
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'dnf() { echo "pakiet-1.0 has missing requires of libbrak.so"; }
+    jako_wlasciciel() { case "$*" in *"pip check"*) echo "No broken requirements found." ;; *) "$@" ;; esac; }; kontrola_zaleznosci')
+sprawdz "U18 problem z zależnościami dnf" '^uwaga\tZależności\t'
+
+# U19. Sieć: brak aktywnego połączenia.
+nowy; out=$(uruchom 'nmcli() { :; }; raport_sieci')
+sprawdz "U19 brak połączenia" '^uwaga\tSieć\t'
+
+# U20. Do ręcznej: nowe wydanie Fedory czeka na ręczną aktualizację.
+nowy; out=$(uruchom 'raport_fedory() { echo "Fedora: 46 czeka"; RECZNE=$((RECZNE + 1)); }; raport_pythona() { :; }; raport_rustup() { :; }
+    powiadom_go() { :; }; CZASY=(); raport_recznych')
+sprawdz "U20 aktualizacja do zrobienia ręcznie" '^uwaga\tDo ręcznej\t'
+
+rm -rf "$S"/t.*; exit $wynik
