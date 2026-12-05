@@ -1,6 +1,7 @@
 #!/bin/bash
 # Test swieze_metadane_dnf na sztucznym cache dnf, z sudo, curl i ls podmienionymi na atrapy.
-L=$(cd "$(dirname "$0")/.." && pwd)
+L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT
+. "$L/testy/jezyk.sh"
 # t i tn z wspolne.sh; język stały, żeby test nie zależał od konfiguracji ani locale maszyny.
 JEZYK=en source "$L/wspolne.sh"
 source "$L/system.sh"
@@ -8,7 +9,6 @@ sudo() { :; }
 pozycja() { echo "pozycja: $*"; }
 blad() { echo "BLAD: $*"; }
 # Cache z katalogu testu: wynik nie zależy od /var/cache/libdnf5 maszyny (bez dnf w CI go nie ma).
-S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT
 mkdir -p "$S/updates-0a/repodata"; echo '<repomd/>' >"$S/updates-0a/repodata/repomd.xml"
 ls() { echo "$S/updates-0a/"; }
 akt=$(sha256sum <"$S/updates-0a/repodata/repomd.xml" | cut -d' ' -f1)
