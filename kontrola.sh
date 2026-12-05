@@ -423,6 +423,9 @@ for linia in sys.stdin:
     if "COREDUMP_EXE" not in a or "COREDUMP_TIMESTAMP" not in a:
         continue
     kont = int(bool(re.search(r"libpod-|docker-|machine\.slice", a.get("COREDUMP_CGROUP", ""))))
+    # Binarka z katalogu budowania pod ~ (cmake build/, cargo target/) to praca nad kodem: kont = 2.
+    if not kont and re.match(re.escape(os.path.expanduser("~")) + r"/(.+/)?(build|target)/", a["COREDUMP_EXE"]):
+        kont = 2
     if not kont and not os.path.exists(a["COREDUMP_EXE"]):
         continue
     t = int(a["COREDUMP_TIMESTAMP"])
@@ -440,14 +443,14 @@ for (exe, kont), (n, t, dni) in sorted(grupy.items(), key=lambda x: -x[1][0]):
     # Seria z jednego dnia sprzed doby to zwykle test albo chwilowa awaria. 28.10.2026 aplikacja
     # desktopowa (6× przy stawianiu tunelu) i testowy Element (4× przy łatce) dostawały „pada regularnie”.
     awk -v seria="$(t 'a series %%s, quiet since then')" -v ostatnio="$(t 'last %%s')" -v dni_awarii="$(t '%%s days with crashes')" \
-        -v w_kontenerze="$(t 'in a container, ')" '
+        -v w_kontenerze="$(t 'in a container, ')" -v w_budowie="$(t 'in a build, ')" '
         { n = $1; k = $2; dni = $3; s = $4; d = $5; $1 = $2 = $3 = $4 = $5 = ""; sub(/^ +/, "")
           kiedy = (dni == 1 && !s) ? sprintf(seria, d) : sprintf(ostatnio, d) (dni > 1 ? ", " sprintf(dni_awarii, dni) : "")
-          printf "   %d× %s (%s%s)\n", n, $0, (k ? w_kontenerze : ""), kiedy }' <<<"$awarie"
+          printf "   %d× %s (%s%s)\n", n, $0, (k == 1 ? w_kontenerze : k == 2 ? w_budowie : ""), kiedy }' <<<"$awarie"
     local regularne
     regularne=$(awk '$1 >= 3 && !$2 && ($3 > 1 || $4) { n = split($6, c, "/"); print c[n] }' <<<"$awarie" | paste -sd' ')
     [ -n "$regularne" ] && uwaga_stanu Zdrowie "$(t 'crashes regularly: %s, details: coredumpctl info NAME' "$regularne")"
-    awk '$1 >= 3 && $2 { j = 1 } END { exit !j }' <<<"$awarie" &&
+    awk '$1 >= 3 && $2 == 1 { j = 1 } END { exit !j }' <<<"$awarie" &&
         echo "   $(t '(crashes in a container concern the image, not the system; podman ps -a shows whether the container still exists)')"
     return 0
 }
