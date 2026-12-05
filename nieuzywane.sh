@@ -61,6 +61,8 @@ raport_aplikacji() {
         return 0
     fi
     while read -r ident pakiet; do
+        # Sweep uruchamiany poleceniem nie zostawia app-gnome-*.scope, a ten raport powstaje w jego przebiegu.
+        [ "$pakiet" = cyrber-sweep ] && continue
         # Program działający jako usługa użytkownika (nubtap) nie startuje przez skrót z menu,
         # więc dziennik nie ma po nim app-gnome-*.scope, a działająca usługa znaczy, że jest w użyciu.
         uslugi=$(rpm -ql "$pakiet" | sed -n 's#^/usr/lib/systemd/user/\(.*\.service\)$#\1#p')
