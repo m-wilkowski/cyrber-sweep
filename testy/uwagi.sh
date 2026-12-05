@@ -93,4 +93,11 @@ nowy; out=$(uruchom 'raport_fedory() { echo "Fedora: 46 czeka"; RECZNE=$((RECZNE
     powiadom_go() { :; }; CZASY=(); raport_recznych')
 sprawdz "U20 aktualizacja do zrobienia ręcznie" '^uwaga\tDo ręcznej\t'
 
+# U21. Bezpieczeństwo: dnf bez akcji snappera nie robi migawek pre/post, a z akcją uwagi nie ma.
+snapper='sudo() { case "$*" in "snapper -c root get-config") return 0 ;; *--csvout*) printf "%s\n" "#,Type" "1,single,,2026-12-05 10:00:00,start" ;; esac; }'
+nowy; out=$(uruchom "$snapper; AKCJE_SNAPPERA=\$T/snapper.actions; kontrola_migawek")
+sprawdz "U21a dnf bez akcji snappera" '^uwaga\tBezpieczeństwo\t.*snapper\.actions'
+nowy; touch "$T/snapper.actions"; out=$(uruchom "$snapper; AKCJE_SNAPPERA=\$T/snapper.actions; kontrola_migawek")
+[ ! -s "$T/pods" ] && grep -q '^-- Migawki: 1' <<<"$out" && ok "U21b akcja snappera bez uwagi" || zle "U21b: $out | $(cat "$T/pods" 2>/dev/null)"
+
 rm -rf "$S"/t.*; exit $wynik
