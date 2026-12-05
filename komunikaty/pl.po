@@ -1595,3 +1595,21 @@ msgid_plural "%d items need attention"
 msgstr[0] "%d sprawa wymaga uwagi"
 msgstr[1] "%d sprawy wymagają uwagi"
 msgstr[2] "%d spraw wymaga uwagi"
+
+msgid "sizes"
+msgstr "rozmiary"
+
+msgid "snapshot"
+msgstr "migawka"
+
+msgid "journal"
+msgstr "dziennik"
+
+msgid "caches"
+msgstr "pamięć podręczna"
+
+msgid "old versions"
+msgstr "stare wersje"
+
+msgid "hygiene"
+msgstr "higiena"

@@ -118,4 +118,13 @@ out=$(uruchom 'nmcli() { echo "wired:802-3-ethernet:enp1s0"; }; obraz_maszyny' |
 grep -q 'wired' <<<"$out" || zle "W21b brak wiersza Sieć: $out"
 grep -q '↓' <<<"$out" && zle "W21b stary pomiar w obrazie maszyny: $out" || ok "W21b bez pomiaru z innego przebiegu"
 
+# W22. Krok 3 zapisuje czas swoich części, jak kroki 1 i 4 (05.12.2026: sprzątanie trwało 5 min 36 s
+#      zamiast 1 min 25 s i z logu nie dało się odczytać, która część). Atrapa rozmiaru śpi 2 × 0,3 s.
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { sleep 0.3; echo 0; }
+    ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
+    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    czysc_worktree() { :; }; czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
+    sprzatanie')
+grep -qE '^-- Czas kroku: .*rozmiary 0,[6-9] s' "$T/log" && grep -qE '^-- Czas kroku: .*higiena [0-9]+,[0-9] s.*docker [0-9]+,[0-9] s' "$T/log" && ok "W22 czasy części kroku 3 w logu" || zle "W22: $(grep 'Czas kroku' "$T/log") | $out"
+
 rm -rf "$S"/t.*; exit $wynik

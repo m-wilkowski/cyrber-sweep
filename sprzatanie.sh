@@ -282,9 +282,12 @@ usun_nieuzywane_flatpaki() {
 }
 
 sprzatanie() {
-    local przed po zysk pliki_przed pliki_po transakcja zmiany dziennik ile
+    local przed po zysk pliki_przed pliki_po transakcja zmiany dziennik ile rozmiary CZASY=() t
+    t=$EPOCHREALTIME
     przed=$(wolne_miejsce)
     pliki_przed=$(rozmiar_sprzatanych)
+    rozmiary=$(( ${EPOCHREALTIME//[.,]/} - ${t//[.,]/} ))
+    t=$EPOCHREALTIME
     # Wynik dnf i flatpaka widać tylko na ekranie, więc do logu idzie lista usuniętych pakietów.
     pokaz "-- dnf autoremove"
     transakcja=$(ostatnia_transakcja_dnf)
@@ -296,8 +299,11 @@ sprzatanie() {
     else
         pozycja "✓" "dnf autoremove" "$(t 'nothing unneeded')"
     fi
+    odmierz dnf "$t"; t=$EPOCHREALTIME
     usun_nieuzywane_flatpaki
+    odmierz flatpak "$t"; t=$EPOCHREALTIME
     migawka_post
+    odmierz "$(t snapshot)" "$t"; t=$EPOCHREALTIME
 
     pokaz "-- $(t 'system journal, crash dumps and thumbnails older than 2 weeks')"
     dziennik=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
@@ -310,6 +316,7 @@ sprzatanie() {
     # Miniatury nieoglądane od miesiąca; świeże zostają, żeby Nautilus nie generował ich od nowa.
     ile=$(find "$HOME/.cache/thumbnails" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t thumbnails)" "$(tn "$ile" '%d file not viewed for 30 days' '%d files not viewed for 30 days' "$ile")"
+    odmierz "$(t journal)" "$t"; t=$EPOCHREALTIME
     cicho uv uv cache prune
     cicho npm npm cache verify
     # Rejestr cargo trzymał 1 GB rozpakowanych źródeł (20.10.2026); autoclean zostawia archiwa,
@@ -320,12 +327,14 @@ sprzatanie() {
     # pip nie ma przycinania po wieku; wheel nieużyty od miesiąca pobierze się w razie potrzeby.
     ile=$(find "$HOME/.cache/pip" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'pip cache')" "$(tn "$ile" '%d file unused for 30 days' '%d files unused for 30 days' "$ile")"
+    odmierz "$(t caches)" "$t"; t=$EPOCHREALTIME
     pokaz "-- $(t 'old program versions')"
     wtyczki hak_wtyczki wtyczka_sprzatanie
     czysc_pythony_uv
     czysc_kopie_sweep
     czysc_klucze_i_repo
     czysc_worktree
+    odmierz "$(t 'old versions')" "$t"; t=$EPOCHREALTIME
     pokaz "-- $(t 'hygiene: leftovers without a program and unchanged for %s days' "$HIGIENA_DNI")"
     czysc_pozostalosci
     if [ "$HIGIENA_KWARANTANNA" -gt 0 ]; then
@@ -335,12 +344,17 @@ sprzatanie() {
     else
         wynik ok Higiena "$(t 'no leftovers unused for %s days' "$HIGIENA_DNI")"
     fi
+    odmierz "$(t hygiene)" "$t"; t=$EPOCHREALTIME
     pokaz "-- Docker: $(t 'anonymous volumes after tests and old build cache')"
     czysc_docker
+    odmierz docker "$t"; t=$EPOCHREALTIME
 
     po=$(wolne_miejsce)
     # Wolumeny Dockera leżą poza katalogami z rozmiar_sprzatanych, więc liczymy je osobno.
     pliki_po=$(( $(rozmiar_sprzatanych) - DOCKER_ZWOLNIONE ))
+    # Rozmiar katalogów (du) liczy się na początku i na końcu kroku; odmierz dostaje start cofnięty o pierwszy pomiar.
+    odmierz "$(t sizes)" "$(( ${t//[.,]/} - rozmiary ))"
+    zapisz "-- $(t 'Step time: %s' "$(printf '%s, ' "${CZASY[@]}" | sed 's/, $//')")"
     # Pakiety (autoremove, flatpak) widać w df, pamięć podręczną w rozmiarze katalogów; bierzemy więcej.
     zysk=$(( po - przed > pliki_przed - pliki_po ? po - przed : pliki_przed - pliki_po ))
     if [ "$zysk" -ge 1048576 ]; then
