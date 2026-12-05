@@ -7,3 +7,6 @@ export JEZYK=pl TEXTDOMAINDIR=$S/locale
 # Moduły działają w testach z set -u jak w sweep, a sweep ustawia katalog logów przed ich wczytaniem.
 mkdir -p "$S/logi"
 export KATALOG_LOGOW=$S/logi
+# Podsumowanie z uwagami wysyła dymek przez notify-send, a test nie może go pokazać na pulpicie.
+mkdir -p "$S/bin"; printf '#!/bin/sh\n' >"$S/bin/notify-send"; chmod +x "$S/bin/notify-send"
+export PATH=$S/bin:$PATH

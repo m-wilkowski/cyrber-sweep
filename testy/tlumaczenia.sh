@@ -3,7 +3,7 @@
 # i znaczniki, po których logika rozpoznaje linie, w obu językach.
 L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
 . "$L/testy/jezyk.sh"
-export XDG_CONFIG_HOME="$S/config"
+export XDG_CONFIG_HOME="$S/config" XDG_STATE_HOME="$S/state"
 ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
 nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
 # uruchom KOD: moduły z plikami w $T, potem KOD; język z otoczenia wywołania.
