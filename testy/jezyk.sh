@@ -15,3 +15,5 @@ export PATH=$S/bin:$PATH
 printf '#!/bin/sh\nexit 1\n' >"$S/bin/gh"; chmod +x "$S/bin/gh"
 mkdir -p -m 700 "$S/gnupg"
 export GNUPGHOME=$S/gnupg XDG_STATE_HOME=$S/state XDG_CACHE_HOME=$S/cache XDG_DATA_HOME=$S/data
+# Tryb pkexec w sweep ustawia stały PATH bez atrapy gh, więc szyna sesji też wskazuje pustkę.
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$S/brak-szyny
