@@ -10,3 +10,10 @@ export KATALOG_LOGOW=$S/logi
 # Podsumowanie z uwagami wysyła dymek przez notify-send, a test nie może go pokazać na pulpicie.
 mkdir -p "$S/bin"; printf '#!/bin/sh\n' >"$S/bin/notify-send"; chmod +x "$S/bin/notify-send"
 export PATH=$S/bin:$PATH
+# wspolne.sh bierze token z `gh auth token` (pęk kluczy przez D-Bus), a gpg, dnf, flatpak i uv piszą
+# w ~/.gnupg i katalogach XDG. Test nie może czytać tokenu ani zapisywać poza swoim katalogiem.
+printf '#!/bin/sh\nexit 1\n' >"$S/bin/gh"; chmod +x "$S/bin/gh"
+mkdir -p -m 700 "$S/gnupg"
+export GNUPGHOME=$S/gnupg XDG_STATE_HOME=$S/state XDG_CACHE_HOME=$S/cache XDG_DATA_HOME=$S/data
+# Tryb pkexec w sweep ustawia stały PATH bez atrapy gh, więc szyna sesji też wskazuje pustkę.
+export DBUS_SESSION_BUS_ADDRESS=unix:path=$S/brak-szyny
