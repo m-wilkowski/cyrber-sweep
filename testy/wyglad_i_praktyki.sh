@@ -58,6 +58,7 @@ grep -q 'UWAGA: btrfs scrub' <<<"$out" && grep -qP '^uwaga\tZdrowie\t.*scrub' "$
 # P4. HSI: uwaga tylko przy zmianie poziomu.
 nowy; echo 'HSI:1' >"$T/hsi.ostatnio"
 out=$(uruchom 'fwupdmgr() { echo "Host Security ID: HSI:1! (v2.0)"; }; kontrola_hsi')
+grep -q 'HSI:1' <<<"$out" || zle "P4a brak poziomu HSI: $out"
 grep -q UWAGA <<<"$out" && zle "P4a HSI bez zmiany daje uwagę" || ok "P4a HSI bez zmiany cicho"
 out=$(uruchom 'fwupdmgr() { echo "Host Security ID: HSI:0! (v2.0)"; }; kontrola_hsi')
 grep -q 'UWAGA.*HSI:1.*HSI:0' <<<"$out" && ok "P4b zmiana HSI zgłoszona" || zle "P4b zmiana HSI bez uwagi"
@@ -66,7 +67,8 @@ grep -q 'UWAGA.*HSI:1.*HSI:0' <<<"$out" && ok "P4b zmiana HSI zgłoszona" || zle
 nowy; mkdir -p "$T/home/.config/systemd/user" "$T/home/.local/state"; touch "$T/home/.config/systemd/user/backup-restic.service"
 echo "$(date -d '-20 days' +%s) 0" >"$T/home/.local/state/restic-check"
 out=$(HOME=$T/home uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { :; }; kontrola_kopii')
-grep -q 'UWAGA.*sprawdzenie' <<<"$out" && ok "P5a stare sprawdzenie restic zgłoszone" || zle "P5a stare sprawdzenie restic ciche"
+grep -q 'UWAGA.*sprawdzenie' <<<"$out" && grep -qP '^uwaga\tKopia\t' "$T/pods" && ok "P5a stare sprawdzenie restic zgłoszone" || zle "P5a stare sprawdzenie restic ciche"
+nowy; mkdir -p "$T/home/.config/systemd/user" "$T/home/.local/state"; touch "$T/home/.config/systemd/user/backup-restic.service"
 echo "$(date +%s) 1" >"$T/home/.local/state/restic-check"
 out=$(HOME=$T/home uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { :; }; kontrola_kopii')
 grep -qP '^uwaga\tKopia' "$T/pods" && ok "P5b błąd restic check w podsumowaniu" || zle "P5b błąd restic check bez uwagi"
@@ -113,6 +115,7 @@ out=$(uruchom 'nmcli() { echo "wired:802-3-ethernet:enp1s0"; }; obraz_maszyny' |
 grep -q '↓ 562 ↑ 302 Mb/s · ping 7,8 ms' <<<"$out" && ok "W21a pomiar w obrazie maszyny" || zle "W21a: $out"
 nowy; printf 'data;x\n2026-01-01 10:00;wired;0.6;7.797;0;11;562;302;mac\n' >"$T/siec.csv"
 out=$(uruchom 'nmcli() { echo "wired:802-3-ethernet:enp1s0"; }; obraz_maszyny' | grep '^Sieć')
+grep -q 'wired' <<<"$out" || zle "W21b brak wiersza Sieć: $out"
 grep -q '↓' <<<"$out" && zle "W21b stary pomiar w obrazie maszyny: $out" || ok "W21b bez pomiaru z innego przebiegu"
 
 rm -rf "$S"/t.*; exit $wynik

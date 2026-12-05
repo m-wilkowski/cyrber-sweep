@@ -60,12 +60,14 @@ grep -q 'bash (ostatnio' <<<"$out" && grep -q 'pada regularnie' <<<"$out" && ok 
 grep -q 'demon (w kontenerze' <<<"$out" && ok "9b libpod to kontener" || zle "9b crash w libpod nie oznaczony jako kontener"
 sed -i 's#/usr/bin/bash#/usr/bin/nie-ma-takiego#' "$T/zrzuty.json"
 out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q 'demon (w kontenerze' <<<"$out" || zle "9c brak awarii kontenera na liście: $out"
 grep -q 'pada regularnie' <<<"$out" && zle "9c usunięty program nadal pada regularnie" || ok "9c awarie usuniętego programu bez uwagi"
 
 # 10. Ostrzeżenie pip na stderr to nie konflikt.
 nowy; out=$(uruchom 'dnf() { :; }; ldd() { :; }
     jako_wlasciciel() { case "$*" in *"pip check"*) echo "WARNING: ~/.cache/pip is not writable" >&2; echo "No broken requirements found." ;; esac; }
     kontrola_zaleznosci')
+grep -q 'pip --user: zgodny' <<<"$out" || zle "10 brak wyniku pip: $out"
 grep -q 'pip --user kłóci' <<<"$out" && zle "10 pip: ostrzeżenie ze stderr jako konflikt" || ok "10 pip: stderr nie jest konfliktem"
 
 # 11 i 12. Sieć: przerwa sprzed roku nie jest świeża; jeden wolny pomiar to jeszcze nie uwaga.
@@ -83,10 +85,12 @@ lacze=$(awk -F';' 'END {print $2}' "$T/siec.csv"); mac=$(awk -F';' 'END {print $
 nm="host NetworkManager[1]: <info>  [1.0] manager: NetworkManager state is now"
 printf '%s\n' "2025-12-30T10:00:00+0100 $nm CONNECTED_GLOBAL" "2025-12-30T10:01:00+0100 $nm CONNECTED_LOCAL" "2025-12-30T10:03:00+0100 $nm CONNECTED_GLOBAL" >"$T/nm.log"
 out=$(BEZ_PREDKOSCI=1 uruchom "$siec"'; journalctl() { case "$*" in *NetworkManager*) cat "$T/nm.log" ;; esac; }; raport_sieci')
+grep -q '30.12' <<<"$out" || zle "11 przerwy z 30.12 nie ma na liście: $out"
 grep -q 'internet znikał' <<<"$out" && zle "11 przerwa z 30.12 zeszłego roku uznana za świeżą" || ok "11 przerwa sprzed roku nie zapala uwagi"
 { head -1 "$T/siec.csv"; for i in 1 2 3 4 5; do echo "2026-11-2$i 10:00;$lacze;1;10;0;5;400;400;$mac"; done; } >"$T/siec2.csv"; mv "$T/siec2.csv" "$T/siec.csv"
 predkosc='curl() { case "$*" in *speed.cloudflare*) cat >/dev/null 2>&1 </dev/null; echo 12500000 ;; *) command curl "$@" ;; esac; }'
 out=$(uruchom "$siec; $predkosc; raport_sieci")
+grep -q 'pobieranie' <<<"$out" || zle "12a brak pomiaru pobierania: $out"
 grep -q 'wolniej niż zwykle' <<<"$out" && grep -q 'UWAGA: pobieranie' <<<"$out" && zle "12a uwaga po jednym wolnym pomiarze" || ok "12a jeden wolny pomiar bez uwagi"
 out=$(uruchom "$siec; $predkosc; raport_sieci")
 grep -q 'UWAGA: pobieranie' <<<"$out" && w_pods '^uwaga\tSieć\t.*pobieranie' && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi albo bez wpisu w podsumowaniu"
@@ -167,6 +171,7 @@ grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "17 znany szum SELinux b
 # 18. Kopia zrobiona dziś przez cp -p ma datę modyfikacji oryginału, a nie jest stara (04.12.2026: sześć kopii z 02.12).
 nowy; mkdir -p "$T/home/.config" "$T/home/.local/share"; touch -d '90 days ago' "$T/home/.config/a.bak-20261202"
 out=$(HOME=$T/home uruchom 'raport_starych_kopii')
+grep -q '^-- Stare kopie' <<<"$out" || zle "18 brak sekcji starych kopii: $out"
 grep -q 'a.bak' <<<"$out" && zle "18 świeża kopia jako stara: $out" || ok "18 świeża kopia ze starą datą modyfikacji pominięta"
 
 # 19. Znany szum SELinux z 05.12.2026: procesy unconfined_t (Bun w Claude Code, ls) czytają katalog

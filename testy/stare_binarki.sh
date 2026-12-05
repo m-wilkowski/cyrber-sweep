@@ -16,5 +16,6 @@ uruchom() { env -u XDG_CONFIG_HOME HOME=$T/home bash -c 'export LOG=$T/log PODSU
 out=$(uruchom 'raport_bez_aktualizacji; wtyczki hak_wtyczki wtyczka_sprzatanie')
 [ ! -e "$T/home/.local/bin/narz.111.old" ] && ok "A1 nieuruchomiona stara binarka usunięta" || zle "A1 narz.111.old został: $out"
 [ -e "$T/home/.local/bin/narz.222.old" ] && ok "A2 uruchomiona stara binarka zostaje" || zle "A2 usunięto działający plik"
+grep -q '^-- Programy w katalogu domowym' <<<"$out" || zle "A3 brak sekcji kroku 5: $out"
 grep -q 'narz.222.old: binarka bez źródła' <<<"$out" && zle "A3 krok 5 każe dopisać narz.*.old do BINARKI_GITHUB" || ok "A3 krok 5 pomija ZNANE_PLIKI wtyczki"
 kill $pid; exit $wynik
