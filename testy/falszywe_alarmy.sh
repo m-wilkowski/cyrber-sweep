@@ -169,4 +169,10 @@ nowy; mkdir -p "$T/home/.config" "$T/home/.local/share"; touch -d '90 days ago' 
 out=$(HOME=$T/home uruchom 'raport_starych_kopii')
 grep -q 'a.bak' <<<"$out" && zle "18 świeża kopia jako stara: $out" || ok "18 świeża kopia ze starą datą modyfikacji pominięta"
 
+# 19. Znany szum SELinux z 05.12.2026: procesy unconfined_t (Bun w Claude Code, ls) czytają katalog
+# /dev/accel z NPU AMD (accelerator_device_t), a polityka Fedory 45 tego nie przewiduje.
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for p in "claude accelerator_device_t unconfined_t" "ioq-6 accelerator_device_t unconfined_t"; do
+    set -- $p; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; done; }; kontrola_selinux')
+grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "19 odczyt /dev/accel bez uwagi" || zle "19 odczyt /dev/accel jako uwaga: $out"
+
 rm -rf "$S"/t.*; exit $wynik

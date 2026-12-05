@@ -286,11 +286,14 @@ kontrola_selinux() {
     # to znana kosmetyczna luka container-selinux (04.11.2026, 74 odmowy po dniu z kontenerami).
     # Piąty: ta sama pasta przeszukuje katalogi z PATH (home_bin_t). Szósty: journald i zram-generator
     # przy starcie sięgają do /dev/kmsg, zanim udev nada mu etykietę (device_t). Oba 04.12.2026.
+    # Siódmy: procesy unconfined_t czytają katalog /dev/accel z NPU AMD (accelerator_device_t),
+    # czego polityka Fedory 45 nie przewiduje (05.12.2026, Claude Code i ls).
     local inne
     inne=$(awk '!($2 == "snapperd" || $3 == "container_init_t" || $4 == "container_init_t" ||
                   ($3 == "container_runtime_t" && $4 == "unconfined_t") ||
                   ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t")) ||
-                  ($3 == "device_t" && ($4 == "syslogd_t" || $4 == "systemd_zram_generator_t")))' <<<"$odmowy")
+                  ($3 == "device_t" && ($4 == "syslogd_t" || $4 == "systemd_zram_generator_t")) ||
+                  ($3 == "accelerator_device_t" && $4 == "unconfined_t"))' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).
     if [ -z "$inne" ]; then
         echo "   $(t 'Denials from the last day: %s, all known cases (list in the log)' "$(awk '{ s += $1 } END { print s }' <<<"$odmowy")")"
