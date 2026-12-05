@@ -174,7 +174,6 @@ grep -q 'a.bak' <<<"$out" && zle "18 świeża kopia jako stara: $out" || ok "18 
 nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for p in "claude accelerator_device_t unconfined_t" "ioq-6 accelerator_device_t unconfined_t"; do
     set -- $p; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; done; }; kontrola_selinux')
 grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "19 odczyt /dev/accel bez uwagi" || zle "19 odczyt /dev/accel jako uwaga: $out"
-||||||| parent of 38d2a02 (Nieużywane: sweep nie ocenia sam siebie)
 
 # 20. Sweep uruchamiany poleceniem nie zostawia app-gnome-*.scope, więc wyglądał na nieużywany
 #     i proponował odinstalowanie siebie (05.12.2026). Raport powstaje, więc sweep właśnie działa.
