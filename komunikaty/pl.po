@@ -1439,6 +1439,9 @@ msgstr ", do usunięcia"
 msgid "no branch"
 msgstr "bez gałęzi"
 
+msgid "%s on %s: the server does not respond (VPN?), MR state unknown (list in the log)"
+msgstr "%s na %s: serwer nie odpowiada (VPN?), stan MR nieznany (lista w logu)"
+
 msgid "%s in progress with an open PR/MR (list in the log)"
 msgstr "%s w toku z otwartym PR/MR (lista w logu)"
 

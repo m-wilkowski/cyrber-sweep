@@ -227,7 +227,8 @@ WORKTREE_W_TOKU=0
 raport_worktree() {
     # Worktree z otwartym PR/MR to zwykła praca w toku: na ekranie tylko ich liczba, lista w logu
     # (29.11.2026 55 takich linii zajmowało czwartą część przebiegu).
-    local wt rozmiar linia otwarte=0 lista
+    local wt rozmiar linia otwarte=0 lista serwer
+    local -A bez_odpowiedzi=()
     lista=$(lista_worktree)
     [ -n "$lista" ] || { echo "-- $(t 'Git worktrees:') $(t none)"; return 0; }
     echo "-- $(t 'Git worktrees:')"
@@ -243,9 +244,14 @@ raport_worktree() {
         linia=$(printf '   %s  %s (%s, %s)' "$(czytelnie "${rozmiar:-0}")" "${wt/#$HOME/\~}" "${WT_GALAZ:-$(t 'no branch')}" "$WT_OPIS")
         if [ "$WT_STAN" = w_toku ] && [[ $WT_OPIS == *" open" ]]; then
             otwarte=$((otwarte + 1)); echo "$linia" | tylko_do_logu
+        elif [ "$WT_STAN" = w_toku ] && [ -n "$WT_SERWER" ]; then
+            bez_odpowiedzi[$WT_SERWER]=$((${bez_odpowiedzi[$WT_SERWER]:-0} + 1)); echo "$linia" | tylko_do_logu
         else
             echo "$linia"
         fi
+    done
+    for serwer in "${!bez_odpowiedzi[@]}"; do
+        echo "   $(t '%s on %s: the server does not respond (VPN?), MR state unknown (list in the log)' "${bez_odpowiedzi[$serwer]}" "$serwer")"
     done
     [ "$otwarte" -gt 0 ] && echo "   $(t '%s in progress with an open PR/MR (list in the log)' "$otwarte")"
     [ ${#STARE_WORKTREE[@]} -gt 0 ] && echo "   $(t 'Step 3 of a full sweep run removes the unneeded ones.')"
