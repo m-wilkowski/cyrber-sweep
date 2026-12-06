@@ -135,8 +135,9 @@ czysc_klucze_i_repo() {
 # katalog na każde zadanie zostaje po merge'u (28.11.2026: 92 katalogi, 66 po scalonych PR-ach, ok. 10 GB). Wiek commita
 # nic nie mówi, a squash-merge ukrywa scalenie przed gitem, więc o stanie decyduje PR/MR z gh i glab.
 # Zbędny jest worktree bez zmian, z HEAD równym głowie scalonego PR-a albo z odłączonym HEAD,
-# którego commity są na remote. stan_worktree ustawia WT_REPO, WT_GALAZ, WT_STAN i WT_OPIS.
-declare -A WT_PR=()
+# którego commity są na remote. stan_worktree ustawia WT_REPO, WT_GALAZ, WT_STAN i WT_OPIS,
+# a WT_SERWER, gdy serwer GitLaba nie odpowiedział (bez VPN glab czeka 44 s na każde repo).
+declare -A WT_PR=() WT_MILCZY=()
 lista_worktree() {
     local k d
     for k in "${KATALOGI_PROJEKTOW[@]}"; do
@@ -147,7 +148,7 @@ lista_worktree() {
 }
 stan_worktree() {
     local wt=$1 g=(jako_wlasciciel git -C "$1") zmiany
-    WT_GALAZ=""
+    WT_GALAZ=""; WT_SERWER=""
     # Uszkodzony plik .git (repo główne przeniesione): git milczy, więc bez tego wyszedłby „zbędny”.
     if ! WT_REPO=$("${g[@]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
         WT_STAN=w_toku; WT_OPIS=$(t 'git cannot read the repo, check by hand'); return
@@ -181,7 +182,7 @@ stan_worktree() {
 # Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu z tą samą głową
 # albo z odłączonym HEAD, którego commity są na remote.
 stan_galezi() {
-    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr
+    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer kod
     if [ -z "$WT_GALAZ" ]; then
         # Świeży `worktree add --detach` to zwykle początek pracy w innym oknie.
         if [ -n "$(find "$("${g[@]}" rev-parse --path-format=absolute --git-path HEAD)" -mmin -2880)" ]; then
@@ -193,21 +194,28 @@ stan_galezi() {
         fi
         return
     fi
-    if [ -z "${WT_PR[$WT_REPO]+x}" ]; then
-        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && if jako_wlasciciel git remote get-url origin | grep -q github.com; then
+    url=$(cd "$WT_REPO" && jako_wlasciciel git remote get-url origin 2>/dev/null)
+    serwer=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$url")
+    if [ -n "${WT_MILCZY[$serwer]+x}" ]; then
+        WT_PR[$WT_REPO]=""
+    elif [ -z "${WT_PR[$WT_REPO]+x}" ]; then
+        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && if [[ $url == *github.com* ]]; then
             jako_wlasciciel gh pr list --state all --limit 500 --json state,headRefName,headRefOid,number \
                 --jq '.[] | [(.state | ascii_downcase), .headRefName, .headRefOid, "#\(.number)"] | @tsv'
         else
-            # Awaria jednej strony daje niepełną listę i fałszywe „bez PR”, więc przerywa całość.
-            strony=$(for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json || exit 1; done) &&
+            # Awaria jednej strony daje niepełną listę i fałszywe „bez PR”, więc przerywa całość,
+            # a awaria pierwszej (kod 2) to serwer, który nie odpowiada, więc reszta jego repo go nie pyta.
+            strony=$(for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json || exit $((p == 1 ? 2 : 1)); done) &&
                 python3 -Ic 'import json,sys
 s, i, d = sys.stdin.read(), 0, json.JSONDecoder()
 while (i := s.find("[", i)) >= 0:
     lista, i = d.raw_decode(s, i)
     for m in lista:
         print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
-        fi 2>/dev/null) || WT_PR[$WT_REPO]=""
+        fi 2>/dev/null); kod=$?
+        if [ "$kod" -ne 0 ]; then WT_PR[$WT_REPO]=""; [ "$kod" -eq 2 ] && [[ $url != *github.com* ]] && WT_MILCZY[$serwer]=1; fi
     fi
+    [ -n "${WT_MILCZY[$serwer]+x}" ] && WT_SERWER=$serwer
     wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
     IFS=$'\t' read -r stan _ sha nr <<<"$wiersz"
     if [ -z "${WT_PR[$WT_REPO]}" ]; then

@@ -71,6 +71,14 @@ out=$(bash -c "$zaladuj; glab() { case \"\$*\" in *'-p 1 '*) echo '[{\"state\":\
     stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
 grep -qxE 'w_toku\|(stan PR nieznany|PR state unknown)' <<<"$out" && ok "4g worktree: awaria strony glab to stan nieznany" || zle "4g worktree: $out"
 
+# 4h. Serwer GitLaba nie odpowiada (EMCA bez VPN, 06.12.2026: 44 s na repo, krok 3 czekał 282 s):
+#     glab rusza raz na serwer, a raport worktree zamiast wiersza na każdy pokazuje jeden z nazwą serwera.
+nowy; for r in a b; do git init -q "$T/$r"; git -C "$T/$r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+    git -C "$T/$r" remote add origin "https://gitlab.example.com/grupa/$r.git"; git -C "$T/$r" worktree add -q -b zadanie-$r "$T/wt-$r" 2>/dev/null; done
+out=$(bash -c "$zaladuj; glab() { echo x >>'$T/glab'; return 1; }; lista_worktree() { printf '%s\\n' '$T/wt-a' '$T/wt-b'; }; raport_worktree" 2>&1)
+[ "$(wc -l <"$T/glab")" = 1 ] && [ "$(grep -c gitlab.example.com <<<"$out")" = 1 ] && ! grep -q wt-a <<<"$out" &&
+    ok "4h worktree: niedostępny GitLab pytany raz, jeden wiersz" || zle "4h worktree: glab $(wc -l <"$T/glab")×: $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"
