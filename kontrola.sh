@@ -287,23 +287,23 @@ kontrola_selinux() {
     # Czwarty: pasta/passt (sieć rootless podmana) przy zatrzymaniu kontenera wysyła sigkill
     # do procesu unconfined_t i obrywa odmowę pasta_t → unconfined_t. Kontener i tak gaśnie,
     # to znana kosmetyczna luka container-selinux (04.11.2026, 74 odmowy po dniu z kontenerami).
-    # Piąty: ta sama pasta przeszukuje katalogi z PATH (home_bin_t, a po drodze ~/.local z gconf_home_t). Szósty: journald i zram-generator
-    # przy starcie sięgają do /dev/kmsg, zanim udev nada mu etykietę (device_t). Oba 04.12.2026.
-    # Siódmy: procesy unconfined_t czytają katalog /dev/accel z NPU AMD (accelerator_device_t),
-    # czego polityka Fedory 45 nie przewiduje (05.12.2026, Claude Code i ls).
+    # Piąty: ta sama pasta przeszukuje katalogi z PATH (home_bin_t, a po drodze ~/.local z gconf_home_t), 04.12.2026.
+    # Szósty: urządzenia bez etykiety. Przy starcie journald, zram-generator, usługi systemd, lvm, ethtool
+    # i restorecon sięgają do /dev, zanim udev nada etykiety (device_t; 06.12.2026 14 odmów na start),
+    # a katalogu /dev/accel z NPU AMD (accelerator_device_t) polityka Fedory 45 nie przewiduje
+    # dla nikogo (05.12.2026 Claude Code i ls, 06.12.2026 udev, lvm, restorecon).
     local inne
     inne=$(awk '!($2 == "snapperd" || $3 == "container_init_t" || $4 == "container_init_t" ||
                   ($3 == "container_runtime_t" && $4 == "unconfined_t") ||
                   ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t" || $3 == "gconf_home_t")) ||
-                  ($3 == "device_t" && ($4 == "syslogd_t" || $4 == "systemd_zram_generator_t")) ||
-                  ($3 == "accelerator_device_t" && $4 == "unconfined_t"))' <<<"$odmowy")
+                  $3 == "device_t" || $3 == "accelerator_device_t")' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).
     if [ -z "$inne" ]; then
         echo "   $(t 'Denials from the last day: %s, all known cases (list in the log)' "$(awk '{ s += $1 } END { print s }' <<<"$odmowy")")"
         awk '{ printf "      %d× %s → %s\n", $1, $2, $3 }' <<<"$odmowy" | tylko_do_logu
     else
-        echo "   $(t 'Denials from the last day (process, target type):')"
-        head -5 <<<"$odmowy" | awk '{ printf "      %d× %s → %s\n", $1, $2, $3 }'
+        echo "   $(t 'Denials from the last day outside known cases (process, target type):')"
+        head -5 <<<"$inne" | awk '{ printf "      %d× %s → %s\n", $1, $2, $3 }'
         uwaga_stanu Bezpieczeństwo "SELinux: $(t 'denials outside known cases, details: %s' 'sudo ausearch -m avc -ts today')"
     fi
 }
