@@ -200,4 +200,18 @@ grep -q '3× .*proj-tests (w budowie' <<<"$out" && ! grep -q 'pada regularnie' <
 nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { echo "audit: avc:  denied { search } comm=\"pasta.avx2\" scontext=u:r:pasta_t:s0 tcontext=u:object_r:gconf_home_t:s0"; }; kontrola_selinux')
 grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "22 pasta przez ~/.local bez uwagi" || zle "22 pasta przez ~/.local jako uwaga: $out"
 
+# 23. Przy starcie usługi systemd, lvm, ethtool i restorecon sięgają do /dev, zanim udev nada etykiety
+#     (06.12.2026: 14 odmów na start do device_t i accelerator_device_t, po starcie etykiety poprawne).
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for p in "systemd-userdbd device_t systemd_userdbd_t" "ethtool device_t ifconfig_t" \
+    "lvs accelerator_device_t lvm_t" "restorecon accelerator_device_t setfiles_t" "(udev-worker) accelerator_device_t udev_t"; do
+    set -- $p; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; done; }; kontrola_selinux')
+grep -q 'znanych' <<<"$out" && ! w_pods 'SELinux' && ok "23 odmowy ze startu do nieoznaczonych urządzeń bez uwagi" || zle "23 start jako uwaga: $out"
+
+# 24. Uwaga o nieznanej odmowie pokazuje tę odmowę, a nie pięć najczęstszych znanych (06.12.2026 na ekranie
+#     było pięć znanych, a uwaga wisiała na odmowach spoza tej piątki).
+nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for i in 1 2 3 4 5 6; do for p in "claude$i accelerator_device_t unconfined_t"; do
+    set -- $p; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; echo "audit: avc:  denied { read } comm=\"$1\" scontext=u:r:$3:s0 tcontext=u:object_r:$2:s0"; done; done
+    echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0"; }; kontrola_selinux')
+grep -q '1× obcy → shadow_t' <<<"$out" && ! grep -q 'claude' <<<"$out" && w_pods 'SELinux' && ok "24 na ekranie nieznana odmowa" || zle "24: $out"
+
 rm -rf "$S"/t.*; exit $wynik

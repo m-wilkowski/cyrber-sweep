@@ -935,8 +935,8 @@ msgstr "Odmowy z doby: brak"
 msgid "Denials from the last day: %s, all known cases (list in the log)"
 msgstr "Odmowy z doby: %s, wszystkie ze znanych przypadków (lista w logu)"
 
-msgid "Denials from the last day (process, target type):"
-msgstr "Odmowy z doby (proces, typ celu):"
+msgid "Denials from the last day outside known cases (process, target type):"
+msgstr "Odmowy z doby spoza znanych przypadków (proces, typ celu):"
 
 msgid "denials outside known cases, details: %s"
 msgstr "odmowy spoza znanych przypadków, szczegóły: %s"
