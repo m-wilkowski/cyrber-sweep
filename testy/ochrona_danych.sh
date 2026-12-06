@@ -83,4 +83,9 @@ out=$(HOME=$T/home bash -c "$zaladuj; flatpak() { :; }; uv() { :; }; czysc_pozos
 ! grep -qE '\*|cannot stat|No such file' <<<"$out" && grep -q 'BLEDY=0' <<<"$out" && grep -q 'ma 0 linii' <<<"$out" &&
     ok "6 pusty katalog domowy bez błędów" || zle "6 pusty katalog domowy: $out"
 
+# 7. Higiena pyta flatpak o aplikacje, a prawdziwy flatpak idzie po nie systemową szyną D-Bus,
+#    więc wynik testów zależałby od hosta (sonda przecieków Probatora, 05.12.2026).
+[ "$(command -v flatpak)" = "$S/bin/flatpak" ] && ok "7 test nie pyta systemu o flatpaki" ||
+    zle "7 test woła prawdziwy flatpak: $(command -v flatpak)"
+
 rm -rf "$S"/t.*; exit $wynik
