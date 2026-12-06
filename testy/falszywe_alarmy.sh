@@ -33,6 +33,10 @@ w_pods '^info\tKopia' && ! w_pods '^uwaga\tKopia' && ! grep -q UWAGA <<<"$out" &
 # 7. Błąd sieci w sprawdzaniu aktualizacji to błąd, a nie „aktualne”.
 nowy; out=$(uruchom 'flatpak() { [ "$1" = remote-ls ] && return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
 grep -q BLAD <<<"$out" && ok "7a flatpak: awaria remote-ls zgłoszona" || zle "7a flatpak: awaria remote-ls jako brak aktualizacji"
+# 7a2. Błąd podaje przyczynę od flatpaka: 06.12.2026 padło lokalne repo debug-origin po Nuntio,
+#      a sweep zgłosił „brak sieci albo Flathub nie odpowiada”.
+nowy; out=$(uruchom 'flatpak() { echo "Warning: x" >&2; echo "błąd: Nie można wczytać podsumowania z repozytorium debug-origin" >&2; return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
+grep -q 'BLAD: .*debug-origin' <<<"$out" && ! grep -qE 'brak sieci|no network' <<<"$out" && ok "7a2 flatpak: błąd z przyczyną od flatpaka" || zle "7a2: $out"
 nowy; mkdir -p "$T/npm/lib/node_modules"
 out=$(uruchom 'NPM_PREFIX=$T/npm; npm() { echo "{\"error\": {\"code\": \"ENOTFOUND\"}}"; return 1; }; aktualizuj_npm')
 grep -q BLAD <<<"$out" && ok "7b npm: awaria outdated zgłoszona" || zle "7b npm: awaria outdated jako aktualne"

@@ -200,12 +200,16 @@ swieze_metadane_dnf() {
 }
 
 # Bez sieci albo przy awarii Flathuba remote-ls kończy się błędem, a pusty wynik dawał „bez zmian”.
+# Ten sam błąd daje każde zepsute zdalne repo (06.12.2026 lokalne debug-origin po buildzie Nuntio),
+# więc błąd podaje przyczynę od flatpaka.
 aktualizuj_flatpaki() {
-    local flatpaki start=$EPOCHREALTIME
+    local flatpaki przyczyna start=$EPOCHREALTIME plik
     command -v flatpak >/dev/null || return 0
     pokaz "-- flatpak update"
-    if ! flatpaki=$(flatpak remote-ls --updates --columns=ref); then
-        blad "flatpak remote-ls --updates $(t '(no network or Flathub does not respond)')"
+    plik=$(mktemp -t sweep-flatpak.XXXXXX)
+    if ! flatpaki=$(flatpak remote-ls --updates --columns=ref 2>"$plik"); then
+        przyczyna=$(grep . "$plik" | tail -1 | sed 's/^[^ :]*: //')
+        blad "flatpak remote-ls --updates: ${przyczyna:-$(t '(no network or Flathub does not respond)')}"
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak not checked')"
     elif [ -n "$flatpaki" ]; then
         flatpak update -y || blad "flatpak update"
@@ -214,6 +218,7 @@ aktualizuj_flatpaki() {
         echo "   $(t 'No updates.')"
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak unchanged')"
     fi
+    rm -f "$plik"
     odmierz flatpak "$start"
 }
 
