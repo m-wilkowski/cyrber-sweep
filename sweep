@@ -93,6 +93,8 @@ done
 if [ "$TYLKO_RAPORT" -eq 1 ]; then
     # shellcheck source=../lib/cyrber-sweep/podsumowanie.sh
     . "$MODULY/podsumowanie.sh"
+    # shellcheck source=../lib/cyrber-sweep/ai.sh
+    . "$MODULY/ai.sh"
     pokaz_raport; exit
 fi
 jako_wlasciciel mkdir -p "$KATALOG_LOGOW"
@@ -132,6 +134,8 @@ export UV_SYSTEM_CERTS=1
 . "$MODULY/podsumowanie.sh"
 # shellcheck source=../lib/cyrber-sweep/higiena.sh
 . "$MODULY/higiena.sh"
+# shellcheck source=../lib/cyrber-sweep/ai.sh
+. "$MODULY/ai.sh"
 wczytaj_konfiguracje || exit 2
 [ "$TYLKO_KONFIGURACJA" -eq 1 ] && { pokaz_konfiguracje; exit 0; }
 

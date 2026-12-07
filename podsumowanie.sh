@@ -204,7 +204,11 @@ POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep" "swe
     "systemctl --user start backup-restic.service" "systemctl --user enable --now backup-restic.timer")
 
 # zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
-zapisz_uwagi() { uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"; }
+# Analiza AI poprzedniego przebiegu ma inne numery spraw, więc znika razem z jego listą.
+zapisz_uwagi() {
+    uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"
+    jako_wlasciciel rm -f -- "$KATALOG_LOGOW/uwagi-ai.tsv"
+}
 
 # powiadom: dymek z ikoną Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
 # i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła. Treść to pierwsza pozycja panelu
@@ -235,10 +239,10 @@ w_terminalu() {
     ptyxis -x "bash -c '${skrypt//\'/\'\\\'\'}'"
 }
 
-# napraw_w_terminalu POLECENIE: jak w_terminalu, ale najpierw pokazuje polecenie i czeka na Enter,
-# bo Napraw może znaczyć restart komputera.
+# napraw_w_terminalu POLECENIE [OSTRZEŻENIE]: jak w_terminalu, ale najpierw pokazuje polecenie
+# (i ostrzeżenie) i czeka na Enter, bo Napraw może znaczyć restart komputera.
 napraw_w_terminalu() {
-    w_terminalu "echo '$(t 'Command:') $1'; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && $1"
+    w_terminalu "${2:+echo '$2'; }echo '$(t 'Command:') $1'; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && $1"
 }
 
 # pokaz_raport: sweep --report; na pulpicie okno uwag ostatniego przebiegu, w terminalu jego
@@ -284,17 +288,19 @@ ignoruj_z_okna() {
 # polecenie sprawy w terminalu (sudo zapyta tam o hasło), a sprawa bez polecenia pokazuje poradę;
 # Szczegóły otwierają log od podsumowania.
 okno_uwag() {
-    local plik=$1 log=$2 wybor nr etykieta tresc polecenie od kolumny=()
+    local plik=$1 log=$2 wybor nr etykieta tresc polecenie od ai kolumny=()
     while IFS=$'\t' read -r etykieta tresc polecenie; do
-        nr=$((${#kolumny[@]} / 5 + 1))
-        kolumny+=("$([ "$nr" = 1 ] && echo TRUE || echo FALSE)" "$nr" "$etykieta" "$tresc" "${polecenie:-$(t 'no ready command')}")
+        nr=$((${#kolumny[@]} / 6 + 1)) ai=$(polecenie_ai $((${#kolumny[@]} / 6 + 1)))
+        kolumny+=("$([ "$nr" = 1 ] && echo TRUE || echo FALSE)" "$nr" "$etykieta" "$tresc" "$(opis_ai "$nr")"
+            "${polecenie:-${ai:+AI: $ai}}")
+        [ -n "${kolumny[-1]}" ] || kolumny[-1]=$(t 'no ready command')
     done <"$plik"
     if [ ${#kolumny[@]} -eq 0 ]; then
         zenity --info --title Sweep --text "$(t 'Nothing needs attention')"; return 0
     fi
     wybor=$(zenity --list --radiolist --title Sweep --width 900 --height 400 \
-        --text "$(tn $((${#kolumny[@]} / 5)) '%d item needs attention' '%d items need attention' $((${#kolumny[@]} / 5)))" \
-        --column "" --column nr --column "$(t Item)" --column "$(t Details)" --column "$(t Fix)" \
+        --text "$(tn $((${#kolumny[@]} / 6)) '%d item needs attention' '%d items need attention' $((${#kolumny[@]} / 6)))" \
+        --column "" --column nr --column "$(t Item)" --column "$(t Details)" --column AI --column "$(t Fix)" \
         --hide-column 2 --print-column 2 --ok-label "$(t Fix)" --extra-button "$(t Details)" \
         --extra-button "$(t 'Ignore this kind')" --cancel-label "$(t Close)" "${kolumny[@]}")
     if [ "$wybor" = "$(t 'Ignore this kind')" ]; then
@@ -307,8 +313,11 @@ okno_uwag() {
     fi
     [ -n "$wybor" ] || return 0
     IFS=$'\t' read -r etykieta tresc polecenie < <(sed -n "${wybor}p" "$plik")
+    ai=$(polecenie_ai "$wybor")
     if [ -n "$polecenie" ] && printf '%s\n' "${POLECENIA_NAPRAWY[@]}" | grep -qxF -- "$polecenie"; then
         napraw_w_terminalu "$polecenie"
+    elif [ -n "$ai" ]; then
+        napraw_w_terminalu "$ai" "$(t 'Command proposed by AI, check it before pressing Enter')"
     else
         zenity --info --title Sweep --text "$etykieta: $tresc"
     fi
@@ -328,5 +337,6 @@ pokaz_podsumowanie() {
     [ -n "${MIGAWKA_POST:-}" ] && printf '%s%s%s\n' "$SZARY" "$(t 'File changes: sudo snapper -c root status %s..%s' "$MIGAWKA_PRE" "$MIGAWKA_POST")" "$ZWYKLY"
     printf '%sLog: %s%s\n' "$SZARY" "${LOG_CEL:-$LOG}" "$ZWYKLY"
     zapisz_uwagi
+    analiza_ai
     powiadom
 }

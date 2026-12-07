@@ -1669,3 +1669,21 @@ msgstr "z okna Sweep"
 
 msgid "Hidden. To report them again, delete their lines from %s"
 msgstr "Ukryte. Żeby znów je zgłaszać, usuń ich wiersze z %s"
+
+msgid "low"
+msgstr "niska"
+
+msgid "medium"
+msgstr "średnia"
+
+msgid "high"
+msgstr "wysoka"
+
+msgid "analysis in progress"
+msgstr "analiza w toku"
+
+msgid "Command proposed by AI, check it before pressing Enter"
+msgstr "Polecenie zaproponowane przez AI, sprawdź je przed Enterem"
+
+msgid "sweep: %s, line %s: ANALIZA_AI is claude or empty"
+msgstr "sweep: %s, wiersz %s: ANALIZA_AI to claude albo nic"
