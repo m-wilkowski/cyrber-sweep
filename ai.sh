@@ -36,12 +36,13 @@ EOF
 }
 
 # filtr_ai ILE: z odpowiedzi modelu tylko wiersze NR<TAB>PRZYCZYNA<TAB>PILNOŚĆ<TAB>POLECENIE dla spraw
-# 1..ILE, każdy numer raz, bez znaków sterujących terminalem i poleceń usuwających dane.
+# 1..ILE, każdy numer raz, z poleceniem w drukowalnym ASCII (bez ESC i znaków kierunku tekstu)
+# i bez poleceń usuwających dane.
 filtr_ai() {
-    awk -F'\t' -v ile="$1" -v p="$(t 'low')|$(t 'medium')|$(t 'high')" -v OFS='\t' '
+    LC_ALL=C awk -F'\t' -v ile="$1" -v p="$(t 'low')|$(t 'medium')|$(t 'high')" -v OFS='\t' '
         BEGIN { split(p, lista, "|"); for (i in lista) pilnosc[lista[i]] = 1 }
         NF == 4 && $1 ~ /^[0-9]+$/ && $1 >= 1 && $1 <= ile && !($1 in byl) && $2 != "" && ($3 in pilnosc) &&
-        $2 $4 !~ /[[:cntrl:]]/ &&
+        $2 !~ /[[:cntrl:]]/ && $4 ~ /^[ -~]*$/ &&
         $4 !~ /(^|[;&|[:space:]])(rm|dd|mkfs[.a-z0-9]*|shred|wipefs|fdisk|parted)([[:space:]]|$)|>[[:space:]]*\/dev\// {
             byl[$1] = 1; print }'
 }

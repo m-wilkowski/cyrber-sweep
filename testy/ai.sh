@@ -44,6 +44,12 @@ nowy; atrapa_claude "$(printf '1\tx\tniska\tls\033[8m; reboot\n2\tx\tniska\tls\r
 uruchom "ANALIZA_AI=claude; $przebieg; analiza_ai; wait" >/dev/null
 [ -f "$T/uwagi-ai.tsv" ] && [ ! -s "$T/uwagi-ai.tsv" ] && ok "A8 bez znaków sterujących w poleceniu" || zle "A8: $(cat -A "$T/uwagi-ai.tsv" 2>&1)"
 
+# A9. Polecenie tylko w drukowalnym ASCII: znak U+202E odwróciłby kolejność tekstu w terminalu.
+nowy; atrapa_claude "$(printf '1\tx\tniska\techo \342\200\256 reboot\n2\tsłabe Wi-Fi\tśrednia\tnmcli dev wifi list\n')"
+uruchom "ANALIZA_AI=claude; $przebieg; analiza_ai; wait" >/dev/null
+[ "$(cat "$T/uwagi-ai.tsv" 2>&1)" = "$(printf '2\tsłabe Wi-Fi\tśrednia\tnmcli dev wifi list')" ] \
+    && ok "A9 polecenie tylko w drukowalnym ASCII" || zle "A9: $(cat -A "$T/uwagi-ai.tsv" 2>&1)"
+
 # A4. Nowy przebieg kasuje analizę poprzedniego, bo numery spraw się zmieniają.
 nowy; printf '1\tstare\tniska\tls\n' >"$T/uwagi-ai.tsv"; uruchom "$przebieg" >/dev/null
 [ ! -e "$T/uwagi-ai.tsv" ] && ok "A4 zapisz_uwagi kasuje starą analizę" || zle "A4: $(cat "$T/uwagi-ai.tsv")"
