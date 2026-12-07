@@ -134,7 +134,8 @@ zapisz() { pokaz "$*"; echo "$*" >>"$LOG"; }
 # wynik STAN ETYKIETA TEKST: linia podsumowania; STAN to ok, uwaga, blad albo info.
 # Kontrola i sieć działają w potoku z tee (podpowłoka), więc linie idą przez plik.
 # Czwarte, opcjonalne pole to pełna treść uwagi albo porada dla panelu „Wymaga uwagi”.
-wynik() { printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" >>"$PODSUMOWANIE"; }
+# wynik STAN KLUCZ TEKST [PORADA] [POLECENIE]: POLECENIE naprawia sprawę, okno uwag uruchamia je przyciskiem Napraw.
+wynik() { printf '%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" "${5:-}" >>"$PODSUMOWANIE"; }
 
 # wykres LICZBY...: mini-wykres ▁▂▃▄▅▆▇█ od zera do największej wartości, więc spadek widać jako
 # niski słupek obok wysokich.

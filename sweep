@@ -41,7 +41,7 @@ fi
 
 pomoc() {
     t 'Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed]
-       sweep --quarantine | --restore ~/PATH | --config
+       sweep --quarantine | --restore ~/PATH | --config | --report
   -y, --yes         dnf and fwupdmgr do not ask for confirmation
   --all             updates tools even when they were checked within the last day
   --offline         dnf packages are installed on reboot (sudo dnf offline reboot), not in the live session
@@ -51,6 +51,7 @@ pomoc() {
   --quarantine      what hygiene set aside (leftovers of programs, old copies) and when it goes away
   --restore PATH    puts an item from quarantine back in place
   --config          values used from ~/.config/cyrber-sweep/config or the defaults
+  --report          summary of the last run, without a new run (the notification opens it)
 
 Steps: 1 system, 2 tools (once a day), 3 cleanup with hygiene (old versions and leftovers
 unused for 90 days go to quarantine for 30 days), 4 checks (security and backups, health,
@@ -67,6 +68,7 @@ BATERIA_STOP=0
 TYLKO_STAN=0
 TYLKO_SIEC=0
 TYLKO_KONFIGURACJA=0
+TYLKO_RAPORT=0
 BEZ_PREDKOSCI=0
 # Polskie opcje i ich angielskie odpowiedniki działają w obu językach.
 for arg in "$@"; do
@@ -78,6 +80,7 @@ for arg in "$@"; do
         --siec|--network)            TYLKO_SIEC=1 ;;
         --bez-predkosci|--no-speed)  BEZ_PREDKOSCI=1 ;;
         --config)                    TYLKO_KONFIGURACJA=1 ;;
+        --raport|--report)           TYLKO_RAPORT=1 ;;
         --kwarantanna|--quarantine)  TRYB_KWARANTANNY=lista ;;
         --przywroc|--restore)        TRYB_KWARANTANNY=przywroc ;;
         -h|--help)                   pomoc; exit 0 ;;
@@ -86,6 +89,12 @@ for arg in "$@"; do
         *) echo "$(t 'Unknown option: %s (see: sweep --help)' "$arg")" >&2; exit 2 ;;
     esac
 done
+# Raport bez logu i blokady przebiegu.
+if [ "$TYLKO_RAPORT" -eq 1 ]; then
+    # shellcheck source=../lib/cyrber-sweep/podsumowanie.sh
+    . "$MODULY/podsumowanie.sh"
+    pokaz_raport; exit
+fi
 jako_wlasciciel mkdir -p "$KATALOG_LOGOW"
 zablokuj "$KATALOG_LOGOW" || { echo "sweep: $(t 'another run is still in progress')" >&2; exit 1; }
 nowy_log "$KATALOG_LOGOW/$(date +%F_%H%M%S).log"
