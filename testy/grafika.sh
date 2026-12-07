@@ -86,15 +86,16 @@ okno() {  # okno ODPOWIEDŹ_ZENITY KOD_ZENITY: sweep --report z atrapą zenity i
     printf 'krok\n━━ Podsumowanie\nNOWY\n' >"$T/stan/cyrber-sweep/2026-12-07_085050.log"
     printf 'Restart\tnowe jądro 7.3.8\tsystemctl reboot\nSieć\trouter 48 ms\t\n' >"$T/stan/cyrber-sweep/uwagi.tsv"
     printf '#!/bin/sh\necho "$*" >>"%s/zenity"\ncase "$*" in *--list*) echo "%s"; exit %s;; esac\n' "$T" "$1" "$2" >"$T/bin/zenity"
-    printf '#!/bin/sh\necho "$*" >"%s/terminal"\n' "$T" >"$T/bin/ptyxis"; chmod +x "$T/bin/zenity" "$T/bin/ptyxis"
+    # Ptyxis rozbiera tekst po -x przez g_shell_parse_argv (bez $'...', jak shlex); atrapa zapisuje skrypt dla bash -c.
+    printf '#!/bin/sh\npython3 -c "import shlex, sys; print(shlex.split(sys.argv[1])[2])" "$2" >"%s/terminal"\n' "$T" >"$T/bin/ptyxis"; chmod +x "$T/bin/zenity" "$T/bin/ptyxis"
     PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
 }
 okno 1 0
-grep -q -- '--list' "$T/zenity" && grep -q 'Restart' "$T/zenity" && tr -d '\\' <"$T/terminal" | grep -q 'systemctl reboot' \
-    && tr -d '\\' <"$T/terminal" | grep -q "read -rp '$(uruchom "t 'Enter runs it, closing the window cancels: '")' _ && systemctl reboot" \
+grep -q -- '--list' "$T/zenity" && grep -q 'Restart' "$T/zenity" && grep -q 'systemctl reboot' "$T/terminal" \
+    && grep -qF "read -rp '$(uruchom "t 'Enter runs it, closing the window cancels: '")' _ && systemctl reboot" "$T/terminal" \
     && ok "G13b Napraw uruchamia polecenie sprawy w terminalu po Enterze" || zle "G13b: $(cat "$T/zenity" "$T/terminal" 2>&1)"
 okno "$(uruchom 't Details')" 1
-tr -d '\\' <"$T/terminal" | grep -q 'less -R' && grep -q '2026-12-07_085050.log' "$T/terminal" && ok "G13c Szczegóły otwierają log" || zle "G13c: $(cat "$T/terminal" 2>&1)"
+grep -q 'less -R' "$T/terminal" && grep -q '2026-12-07_085050.log' "$T/terminal" && ok "G13c Szczegóły otwierają log" || zle "G13c: $(cat "$T/terminal" 2>&1)"
 okno 2 0
 [ ! -e "$T/terminal" ] && grep -q -- '--info.*router 48 ms' "$T/zenity" && ok "G13d sprawa bez polecenia: sama porada" || zle "G13d: $(cat "$T/zenity" "$T/terminal" 2>&1)"
 okno "" 1

@@ -218,7 +218,9 @@ powiadom() {
 
 # w_terminalu POLECENIE: uruchamia POLECENIE w nowym oknie Ptyxisa, które czeka na Enter po końcu.
 w_terminalu() {
-    ptyxis -x "bash -c $(printf '%q' "$1; echo; read -rp '$(t 'Enter closes the window')' _")"
+    local skrypt="$1; echo; read -rp '$(t 'Enter closes the window')' _"
+    # Apostrofy, nie printf %q: Ptyxis rozbiera -x przez g_shell_parse_argv, które nie zna $'...'.
+    ptyxis -x "bash -c '${skrypt//\'/\'\\\'\'}'"
 }
 
 # napraw_w_terminalu POLECENIE: jak w_terminalu, ale najpierw pokazuje polecenie i czeka na Enter,
