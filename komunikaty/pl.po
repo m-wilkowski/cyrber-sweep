@@ -1654,3 +1654,6 @@ msgstr "Polecenie:"
 
 msgid "Enter runs it, closing the window cancels: "
 msgstr "Enter uruchamia, zamknięcie okna przerywa: "
+
+msgid "root does not open the report; run sweep --report from your own account"
+msgstr "root nie otwiera raportu; uruchom sweep --raport ze swojego konta"

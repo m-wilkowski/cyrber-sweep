@@ -89,19 +89,11 @@ for arg in "$@"; do
         *) echo "$(t 'Unknown option: %s (see: sweep --help)' "$arg")" >&2; exit 2 ;;
     esac
 done
-# Raport: na pulpicie okno uwag ostatniego przebiegu, w terminalu jego podsumowanie; bez logu i blokady przebiegu.
+# Raport bez logu i blokady przebiegu.
 if [ "$TYLKO_RAPORT" -eq 1 ]; then
-    # shellcheck disable=SC2012
-    ostatni=$(ls -1t "$KATALOG_LOGOW"/*.log 2>/dev/null | head -1)
-    [ -n "$ostatni" ] || { echo "sweep: $(t 'no run log yet in %s' "$KATALOG_LOGOW")" >&2; exit 1; }
-    if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null && [ -f "$KATALOG_LOGOW/uwagi.tsv" ]; then
-        # shellcheck source=../lib/cyrber-sweep/podsumowanie.sh
-        . "$MODULY/podsumowanie.sh"
-        okno_uwag "$KATALOG_LOGOW/uwagi.tsv" "$ostatni"; exit 0
-    fi
-    od=$(grep -n '^━━ ' "$ostatni" | tail -1 | cut -d: -f1)
-    if [ -t 1 ]; then exec less -R "+${od:-1}g" "$ostatni"; fi
-    tail -n "+${od:-1}" "$ostatni"; exit 0
+    # shellcheck source=../lib/cyrber-sweep/podsumowanie.sh
+    . "$MODULY/podsumowanie.sh"
+    pokaz_raport; exit
 fi
 jako_wlasciciel mkdir -p "$KATALOG_LOGOW"
 zablokuj "$KATALOG_LOGOW" || { echo "sweep: $(t 'another run is still in progress')" >&2; exit 1; }

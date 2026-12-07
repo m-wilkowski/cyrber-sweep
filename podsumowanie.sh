@@ -181,11 +181,15 @@ PY
 
 # uwagi_przebiegu: pozycje panelu uwag jako „etykieta<TAB>treść<TAB>polecenie naprawy”; błąd
 # przebiegu naprawia ponowny przebieg.
+# Tabulator i nowa linia w treści (np. stderr narzędzia) przesunęłyby kolumny, więc stają się spacją.
 uwagi_przebiegu() {
     local tresc
     posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" -v OFS='\t' '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2, ($4 != "" ? $4 : $3), $5 }'
-    for tresc in "${BLEDY[@]}"; do printf '%s\t%s\tsweep\n' "$(t Error)" "$tresc"; done
+    for tresc in "${BLEDY[@]}"; do printf '%s\t%s\tsweep\n' "$(t Error)" "${tresc//[$'\t\n']/ }"; done
 }
+
+# Napraw uruchamia tylko te polecenia; uwagi.tsv leży w ~ i nie może przemycić innego polecenia.
+POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep")
 
 # zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
 zapisz_uwagi() { uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"; }
@@ -223,6 +227,24 @@ napraw_w_terminalu() {
     w_terminalu "echo '$(t 'Command:') $1'; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && $1"
 }
 
+# pokaz_raport: sweep --report; na pulpicie okno uwag ostatniego przebiegu, w terminalu jego
+# podsumowanie. Root odmawia, bo pliki w ~ mógłby podmienić użytkownik, a okno uruchamia polecenia.
+pokaz_raport() {
+    local ostatni od
+    if [ "$(id -u)" -eq 0 ]; then
+        echo "sweep: $(t 'root does not open the report; run sweep --report from your own account')" >&2; return 1
+    fi
+    # shellcheck disable=SC2012
+    ostatni=$(ls -1t "$KATALOG_LOGOW"/*.log 2>/dev/null | head -1)
+    [ -n "$ostatni" ] || { echo "sweep: $(t 'no run log yet in %s' "$KATALOG_LOGOW")" >&2; return 1; }
+    if [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && command -v zenity >/dev/null && [ -f "$KATALOG_LOGOW/uwagi.tsv" ]; then
+        okno_uwag "$KATALOG_LOGOW/uwagi.tsv" "$ostatni"; return 0
+    fi
+    od=$(grep -n '^━━ ' "$ostatni" | tail -1 | cut -d: -f1)
+    if [ -t 1 ]; then less -R "+${od:-1}g" "$ostatni"; return 0; fi
+    tail -n "+${od:-1}" "$ostatni"
+}
+
 # okno_uwag PLIK_UWAG LOG: lista spraw z ostatniego przebiegu w oknie zenity. Napraw uruchamia
 # polecenie sprawy w terminalu (sudo zapyta tam o hasło), a sprawa bez polecenia pokazuje poradę;
 # Szczegóły otwierają log od podsumowania.
@@ -247,7 +269,7 @@ okno_uwag() {
     fi
     [ -n "$wybor" ] || return 0
     IFS=$'\t' read -r etykieta tresc polecenie < <(sed -n "${wybor}p" "$plik")
-    if [ -n "$polecenie" ]; then
+    if [ -n "$polecenie" ] && printf '%s\n' "${POLECENIA_NAPRAWY[@]}" | grep -qxF -- "$polecenie"; then
         napraw_w_terminalu "$polecenie"
     else
         zenity --info --title Sweep --text "$etykieta: $tresc"
