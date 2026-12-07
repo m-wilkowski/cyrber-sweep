@@ -48,9 +48,56 @@ kolejnosc=$(grep -nE 'Worktree gita|otwarty 1$|otwarty 200$|200 w toku' "$T/log"
     && ok "G9 linie tylko do logu na swoim miejscu" || zle "G9 kolejność w logu: $kolejnosc; ekran: $(head -3 <<<"$out")"
 
 # G10. Powiadomienie z ikoną Cyrber Sweep tylko wtedy, gdy coś wymaga uwagi (04.12.2026).
-nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*"; }; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
 grep -q 'POWIADOMIENIE .*-i cyrber-sweep.*2 .*Bezpieczeństwo' <<<"$out" && ok "G10a powiadomienie z ikoną" || zle "G10a: $out"
-nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*"; }; wynik ok Kopia "restic"; powiadom')
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; powiadom')
 [ -z "$out" ] && ok "G10b bez uwag bez powiadomienia" || zle "G10b: $out"
+
+# G11. Dymek mówi, co wymaga uwagi, liczy jak panel i prowadzi do raportu (07.12.2026: „Health, Errors”
+# bez treści, bez kliknięcia, a liczba różna od panelu).
+nowy; out=$(uruchom 'MODULY=/x; notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Restart "potrzebny" "nowe jądro 7.3.8"; wynik uwaga Sieć "wolno"; BLEDY=("flatpak padł"); powiadom; wait')
+grep -q 'POWIADOMIENIE .*3 .*Restart: nowe jądro 7.3.8' <<<"$out" && ok "G11a pierwsza uwaga wprost, liczba jak w panelu" || zle "G11a: $out"
+grep -q 'i 2 inne' <<<"$out" && ok "G11b reszta jako „i N inne”" || zle "G11b: $out"
+grep -q -- '-A default=' <<<"$out" && grep -q -- '-A raport=Pokaż raport' <<<"$out" && grep -q 'desktop-entry:cyrber-sweep' <<<"$out" \
+    && ok "G11c akcja „Pokaż raport” i powiązanie z aplikacją" || zle "G11c: $out"
+nowy; mkdir "$T/m"; printf '#!/bin/sh\necho "$*" >"%s/klik"\n' "$T" >"$T/m/sweep"; chmod +x "$T/m/sweep"
+uruchom 'MODULY=$T/m; notify-send() { echo raport; }; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
+[ "$(cat "$T/klik" 2>/dev/null)" = "--report" ] && ok "G11d kliknięcie otwiera okno uwag (sweep --report)" || zle "G11d: $(cat "$T/klik" 2>&1)"
+nowy; mkdir "$T/m"; printf '#!/bin/sh\necho "$*" >"%s/klik"\n' "$T" >"$T/m/sweep"; chmod +x "$T/m/sweep"
+uruchom 'MODULY=$T/m; notify-send() { :; }; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
+[ ! -e "$T/klik" ] && ok "G11e zamknięty dymek nic nie otwiera" || zle "G11e: $(cat "$T/klik")"
+
+# G12. sweep --report pokazuje ostatni log od podsumowania, bez nowego przebiegu i bez nowego logu.
+nowy; mkdir -p "$T/stan/cyrber-sweep"; printf 'stary\n━━ Podsumowanie\nSTARY\n' >"$T/stan/cyrber-sweep/2026-12-06_080000.log"
+printf 'krok\n━━ Podsumowanie  08:53\nNOWY\n' >"$T/stan/cyrber-sweep/2026-12-07_085050.log"; touch -d '1 hour ago' "$T/stan/cyrber-sweep/2026-12-06_080000.log"
+out=$(XDG_STATE_HOME=$T/stan bash "$L/sweep" --report 2>&1 </dev/null)
+grep -q NOWY <<<"$out" && ! grep -q STARY <<<"$out" && [ "$(ls "$T/stan/cyrber-sweep" | wc -l)" = 2 ] \
+    && ok "G12a --report: ostatni log, bez nowego" || zle "G12a: $out; $(ls "$T/stan/cyrber-sweep")"
+nowy; out=$(XDG_STATE_HOME=$T/stan bash "$L/sweep" --raport 2>&1 </dev/null); kod=$?
+[ "$kod" = 1 ] && grep -q 'sweep' <<<"$out" && ok "G12b --raport bez logów: komunikat, kod 1" || zle "G12b ($kod): $out"
+
+# G13. Okno uwag (07.12.2026, Michał: raport w terminalu „nic nie daje”): lista spraw z przyciskami
+# Napraw (polecenie w terminalu) i Szczegóły (log); przebieg zapisuje sprawy razem z poleceniem.
+nowy; out=$(uruchom 'wynik ok Kopia "restic"; wynik uwaga Restart "potrzebny" "nowe jądro 7.3.8" "systemctl reboot"; wynik uwaga Sieć "wolno"; BLEDY=("flatpak padł"); zapisz_uwagi; cat "$KATALOG_LOGOW/uwagi.tsv"')
+[ "$(grep -c . <<<"$out")" = 3 ] && grep -qP '^Restart\tnowe jądro 7.3.8\tsystemctl reboot$' <<<"$out" && grep -qP '^Sieć\twolno\t$' <<<"$out" && grep -qP '\tflatpak padł\tsweep$' <<<"$out" \
+    && ok "G13a przebieg zapisuje sprawy z poleceniami" || zle "G13a: $out"
+okno() {  # okno ODPOWIEDŹ_ZENITY KOD_ZENITY: sweep --report z atrapą zenity i ptyxisa
+    nowy; mkdir -p "$T/stan/cyrber-sweep" "$T/bin"
+    printf 'krok\n━━ Podsumowanie\nNOWY\n' >"$T/stan/cyrber-sweep/2026-12-07_085050.log"
+    printf 'Restart\tnowe jądro 7.3.8\tsystemctl reboot\nSieć\trouter 48 ms\t\n' >"$T/stan/cyrber-sweep/uwagi.tsv"
+    printf '#!/bin/sh\necho "$*" >>"%s/zenity"\ncase "$*" in *--list*) echo "%s"; exit %s;; esac\n' "$T" "$1" "$2" >"$T/bin/zenity"
+    printf '#!/bin/sh\necho "$*" >"%s/terminal"\n' "$T" >"$T/bin/ptyxis"; chmod +x "$T/bin/zenity" "$T/bin/ptyxis"
+    PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
+}
+okno 1 0
+grep -q -- '--list' "$T/zenity" && grep -q 'Restart' "$T/zenity" && tr -d '\\' <"$T/terminal" | grep -q 'systemctl reboot' \
+    && tr -d '\\' <"$T/terminal" | grep -q "read -rp '$(uruchom "t 'Enter runs it, closing the window cancels: '")' _ && systemctl reboot" \
+    && ok "G13b Napraw uruchamia polecenie sprawy w terminalu po Enterze" || zle "G13b: $(cat "$T/zenity" "$T/terminal" 2>&1)"
+okno "$(uruchom 't Details')" 1
+tr -d '\\' <"$T/terminal" | grep -q 'less -R' && grep -q '2026-12-07_085050.log' "$T/terminal" && ok "G13c Szczegóły otwierają log" || zle "G13c: $(cat "$T/terminal" 2>&1)"
+okno 2 0
+[ ! -e "$T/terminal" ] && grep -q -- '--info.*router 48 ms' "$T/zenity" && ok "G13d sprawa bez polecenia: sama porada" || zle "G13d: $(cat "$T/zenity" "$T/terminal" 2>&1)"
+okno "" 1
+[ ! -e "$T/terminal" ] && ok "G13e Zamknij nic nie uruchamia" || zle "G13e: $(cat "$T/terminal")"
 
 rm -rf "$S"/t.*; exit $wynik

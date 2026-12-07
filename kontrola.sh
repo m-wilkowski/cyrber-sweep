@@ -121,19 +121,19 @@ kontrola_restartu() {
         echo "   $ZN_UWAGA $(t 'YES, updated since boot:')"
         grep -E '^ +\* ' <<<"$restart" | sed 's/^ */      /'
         if grep -qE '^ +\* kernel-core$' <<<"$restart"; then
-            wynik uwaga Restart "$(t 'needed, new kernel %s' "${jadro%%-*}")"
+            wynik uwaga Restart "$(t 'needed, new kernel %s' "${jadro%%-*}")" "" "systemctl reboot"
         else
             # 23.10.2026 podsumowanie wymieniało 22 pakiety firmware jednym ciągiem.
             local pakiety ile
             pakiety=$(grep -E '^ +\* ' <<<"$restart" | sed 's/^ *\* //')
             ile=$(wc -l <<<"$pakiety")
             if ! grep -qv -- '-firmware' <<<"$pakiety"; then
-                wynik uwaga Restart "$(tn "$ile" 'needed, new firmware (%d package)' 'needed, new firmware (%d packages)' "$ile")"
+                wynik uwaga Restart "$(tn "$ile" 'needed, new firmware (%d package)' 'needed, new firmware (%d packages)' "$ile")" "" "systemctl reboot"
             elif [ "$ile" -gt 4 ]; then
                 # 16.11.2026 przy 4 pakietach wyszło „i 1 innych”; cztery nazwy mieszczą się w linii.
-                wynik uwaga Restart "$(tn $((ile - 3)) 'needed: %s and %d other' 'needed: %s and %d others' "$(head -3 <<<"$pakiety" | paste -sd, | sed 's/,/, /g')" $((ile - 3)))"
+                wynik uwaga Restart "$(tn $((ile - 3)) 'needed: %s and %d other' 'needed: %s and %d others' "$(head -3 <<<"$pakiety" | paste -sd, | sed 's/,/, /g')" $((ile - 3)))" "" "systemctl reboot"
             else
-                wynik uwaga Restart "$(t 'needed: %s' "$(paste -sd, <<<"$pakiety" | sed 's/,/, /g')")"
+                wynik uwaga Restart "$(t 'needed: %s' "$(paste -sd, <<<"$pakiety" | sed 's/,/, /g')")" "" "systemctl reboot"
             fi
         fi
     else
@@ -347,7 +347,7 @@ kontrola_zapory() {
     if [ "$poprawki" -gt 0 ]; then
         echo "   $ZN_UWAGA $(tn "$poprawki" '%d security fix waiting (list: dnf updateinfo list --security)' '%d security fixes waiting (list: dnf updateinfo list --security)' "$poprawki")"
         # 17.11.2026 ta UWAGA stała tylko w kroku 4, a podsumowanie miało same ✓.
-        wynik uwaga Poprawki "$(tn "$poprawki" '%d security fix waiting, step 4' '%d security fixes waiting, step 4' "$poprawki")"
+        wynik uwaga Poprawki "$(tn "$poprawki" '%d security fix waiting, step 4' '%d security fixes waiting, step 4' "$poprawki")" "" "sudo dnf upgrade --security"
     elif [ "$jadro" -gt 0 ]; then
         echo "   $(t 'Security fixes: installed, the kernel takes effect after a restart')"
     else

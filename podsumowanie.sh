@@ -109,7 +109,7 @@ panel_uwag() {
         done < <(fold -s -w $((SZEROKOSC - wciecie)) <<<"$3")
     }
     wiersze=$(
-        while IFS=$'\t' read -r stan etykieta tekst porada; do
+        while IFS=$'\t' read -r stan etykieta tekst porada _; do
             case $stan in uwaga) znak="!" kolor=$ZOLTY ;; blad) znak="✗" kolor=$CZERWONY ;; *) continue ;; esac
             [ "$etykieta" = "$bledy" ] && continue
             # Pełna treść uwagi mówi więcej niż skrót z podsumowania, więc ma pierwszeństwo.
@@ -179,17 +179,79 @@ PY
     rm -f -- "$konfig"
 }
 
+# uwagi_przebiegu: pozycje panelu uwag jako „etykieta<TAB>treść<TAB>polecenie naprawy”; błąd
+# przebiegu naprawia ponowny przebieg.
+uwagi_przebiegu() {
+    local tresc
+    posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" -v OFS='\t' '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2, ($4 != "" ? $4 : $3), $5 }'
+    for tresc in "${BLEDY[@]}"; do printf '%s\t%s\tsweep\n' "$(t Error)" "$tresc"; done
+}
+
+# zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
+zapisz_uwagi() { uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"; }
+
 # powiadom: dymek z ikoną Cyrber Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
-# i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła.
+# i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła. Treść to pierwsza pozycja panelu
+# uwag, liczba jest liczbą jego pozycji, a kliknięcie otwiera okno uwag (sweep --report).
+# Dymek czeka na kliknięcie w tle, odporny na zamknięcie terminala, a przebieg kończy się od razu.
 powiadom() {
-    local etykiety ile
-    etykiety=$(posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2 }')
-    ile=$(( $(grep -c . <<<"$etykiety") + ${#BLEDY[@]} ))
+    local pozycje ile pierwsza
+    pozycje=$(uwagi_przebiegu | awk -F'\t' '{ print $1 ": " $2 }')
+    ile=$(grep -c . <<<"$pozycje")
     [ "$ile" -gt 0 ] && command -v notify-send >/dev/null || return 0
-    [ ${#BLEDY[@]} -gt 0 ] && etykiety+=$'\n'$(t Errors)
-    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus" jako_wlasciciel \
-        notify-send -a "Cyrber Sweep" -i cyrber-sweep "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" \
-        "$(grep . <<<"$etykiety" | paste -sd, | sed 's/,/, /g')"
+    pierwsza=$(head -1 <<<"$pozycje")
+    [ "$ile" -gt 1 ] && pierwsza+=" $(tn $((ile - 1)) 'and %d more' 'and %d more' $((ile - 1)))"
+    (
+        trap '' HUP
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus"
+        case $(jako_wlasciciel notify-send -a "Cyrber Sweep" -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
+                -A default="$(t 'Show report')" -A raport="$(t 'Show report')" \
+                "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" "$pierwsza") in
+            default|raport) jako_wlasciciel "$MODULY/sweep" --report >/dev/null ;;
+        esac
+    ) &
+}
+
+# w_terminalu POLECENIE: uruchamia POLECENIE w nowym oknie Ptyxisa, które czeka na Enter po końcu.
+w_terminalu() {
+    ptyxis -x "bash -c $(printf '%q' "$1; echo; read -rp '$(t 'Enter closes the window')' _")"
+}
+
+# napraw_w_terminalu POLECENIE: jak w_terminalu, ale najpierw pokazuje polecenie i czeka na Enter,
+# bo Napraw może znaczyć restart komputera.
+napraw_w_terminalu() {
+    w_terminalu "echo '$(t 'Command:') $1'; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && $1"
+}
+
+# okno_uwag PLIK_UWAG LOG: lista spraw z ostatniego przebiegu w oknie zenity. Napraw uruchamia
+# polecenie sprawy w terminalu (sudo zapyta tam o hasło), a sprawa bez polecenia pokazuje poradę;
+# Szczegóły otwierają log od podsumowania.
+okno_uwag() {
+    local plik=$1 log=$2 wybor nr etykieta tresc polecenie od kolumny=()
+    while IFS=$'\t' read -r etykieta tresc polecenie; do
+        nr=$((${#kolumny[@]} / 5 + 1))
+        kolumny+=("$([ "$nr" = 1 ] && echo TRUE || echo FALSE)" "$nr" "$etykieta" "$tresc" "${polecenie:-$(t 'no ready command')}")
+    done <"$plik"
+    if [ ${#kolumny[@]} -eq 0 ]; then
+        zenity --info --title Sweep --text "$(t 'Nothing needs attention')"; return 0
+    fi
+    wybor=$(zenity --list --radiolist --title Sweep --width 900 --height 400 \
+        --text "$(tn $((${#kolumny[@]} / 5)) '%d item needs attention' '%d items need attention' $((${#kolumny[@]} / 5)))" \
+        --column "" --column nr --column "$(t Item)" --column "$(t Details)" --column "$(t Fix)" \
+        --hide-column 2 --print-column 2 --ok-label "$(t Fix)" --extra-button "$(t Details)" --cancel-label "$(t Close)" \
+        "${kolumny[@]}")
+    if [ "$wybor" = "$(t Details)" ]; then
+        od=$(grep -n '^━━ ' "$log" | tail -1 | cut -d: -f1)
+        w_terminalu "less -R +${od:-1}g $(printf '%q' "$log")"
+        return 0
+    fi
+    [ -n "$wybor" ] || return 0
+    IFS=$'\t' read -r etykieta tresc polecenie < <(sed -n "${wybor}p" "$plik")
+    if [ -n "$polecenie" ]; then
+        napraw_w_terminalu "$polecenie"
+    else
+        zenity --info --title Sweep --text "$etykieta: $tresc"
+    fi
 }
 
 pokaz_podsumowanie() {
@@ -205,5 +267,6 @@ pokaz_podsumowanie() {
     fi
     [ -n "${MIGAWKA_POST:-}" ] && printf '%s%s%s\n' "$SZARY" "$(t 'File changes: sudo snapper -c root status %s..%s' "$MIGAWKA_PRE" "$MIGAWKA_POST")" "$ZWYKLY"
     printf '%sLog: %s%s\n' "$SZARY" "${LOG_CEL:-$LOG}" "$ZWYKLY"
+    zapisz_uwagi
     powiadom
 }
