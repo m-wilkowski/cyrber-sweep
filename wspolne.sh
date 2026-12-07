@@ -208,7 +208,7 @@ POMIJANE_OBRAZY=()      # obrazy Podmana (REPOZYTORIUM:TAG), których krok 5 nie
 POMIJANE_NPM=()         # globalne pakiety npm, których krok 2 nie aktualizuje
 # JEZYK (pl, en) czyta ustaw_jezyk na końcu modułu; --config pokazuje język, który obowiązuje.
 KLUCZE_KONFIGURACJI=(JEZYK KATALOGI_PROJEKTOW WYJATKI_HIGIENY NPM_PREFIX HIGIENA_DNI BATERIA_MIN SCRUB_DNI
-    POMIJANE_SPOZA_REPO POMIJANE_OBRAZY POMIJANE_NPM)
+    POMIJANE_SPOZA_REPO POMIJANE_OBRAZY POMIJANE_NPM ANALIZA_AI)
 
 # wczytaj_konfiguracje: wartości z pliku; błędny wiersz to komunikat i kod 2.
 wczytaj_konfiguracje() {
@@ -226,6 +226,9 @@ wczytaj_konfiguracje() {
             JEZYK)
                 [[ $wartosc =~ ^[a-z]{2,3}$ ]] || { echo "$(t 'sweep: %s, line %s: JEZYK is a language code, e.g. pl or en' "$PLIK_KONFIGURACJI" "$nr")" >&2; return 2; } ;;
             NPM_PREFIX) NPM_PREFIX=${wartosc/#\~/$HOME} ;;
+            ANALIZA_AI)
+                [[ $wartosc =~ ^(claude)?$ ]] || { echo "$(t 'sweep: %s, line %s: ANALIZA_AI is claude or empty' "$PLIK_KONFIGURACJI" "$nr")" >&2; return 2; }
+                ANALIZA_AI=$wartosc ;;
             BINARKA_GITHUB)
                 # Polecenie i repozytorium trafiają do ścieżek i adresów, więc tylko bezpieczne znaki.
                 local polecenie repo wzorzec reszta
