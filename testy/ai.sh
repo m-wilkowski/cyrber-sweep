@@ -61,4 +61,10 @@ okno 2
 grep -q 'systemctl reboot' "$T/terminal" && ! grep -q "$(uruchom "t 'Command proposed by AI, check it before pressing Enter'")" "$T/terminal" \
     && ok "A6 wbudowana naprawa bez ostrzeżenia AI" || zle "A6: $(cat "$T/terminal" 2>&1)"
 
+# A7. Polecenie AI z apostrofem nie wychodzi poza cudzysłów: bez Entera nic się nie wykonuje.
+okno 1; printf '1\tx\tniska\tls'"'"'; touch %s/ZLE; echo '"'"'\n' "$T" >"$T/stan/cyrber-sweep/uwagi-ai.tsv"
+printf '#!/bin/sh\npython3 -c "import shlex, subprocess, sys; subprocess.run(shlex.split(sys.argv[1]), stdin=subprocess.DEVNULL)" "$2"\n' >"$T/bin/ptyxis"
+PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
+[ ! -e "$T/ZLE" ] && ok "A7 apostrof w poleceniu AI nie omija potwierdzenia" || zle "A7 polecenie wykonane bez Entera"
+
 rm -rf "$S"/t.*; exit $wynik

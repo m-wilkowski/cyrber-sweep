@@ -241,8 +241,11 @@ w_terminalu() {
 
 # napraw_w_terminalu POLECENIE [OSTRZEŻENIE]: jak w_terminalu, ale najpierw pokazuje polecenie
 # (i ostrzeżenie) i czeka na Enter, bo Napraw może znaczyć restart komputera.
+# Polecenie (także od AI) wchodzi do skryptu tylko jako napis w apostrofach, więc apostrof w nim
+# nie wykona niczego przed Enterem, a terminal pokazuje dokładnie to, co uruchomi eval.
 napraw_w_terminalu() {
-    w_terminalu "${2:+echo '$2'; }echo '$(t 'Command:') $1'; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && $1"
+    local p="'${1//\'/\'\\\'\'}'"
+    w_terminalu "${2:+echo '$2'; }printf '%s %s\\n' '$(t 'Command:')' $p; read -rp '$(t 'Enter runs it, closing the window cancels: ')' _ && eval $p"
 }
 
 # pokaz_raport: sweep --report; na pulpicie okno uwag ostatniego przebiegu, w terminalu jego

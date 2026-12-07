@@ -99,7 +99,7 @@ okno() {  # okno ODPOWIEDŹ KOD [WYBÓR_DO_IGNOROWANIA]: sweep --report z atrap�
 }
 okno 1 0
 grep -q -- '--list' "$T/zenity" && grep -q 'Restart' "$T/zenity" && grep -q 'systemctl reboot' "$T/terminal" \
-    && grep -qF "read -rp '$(uruchom "t 'Enter runs it, closing the window cancels: '")' _ && systemctl reboot" "$T/terminal" \
+    && grep -qF "read -rp '$(uruchom "t 'Enter runs it, closing the window cancels: '")' _ && eval 'systemctl reboot'" "$T/terminal" \
     && ok "G13b Napraw uruchamia polecenie sprawy w terminalu po Enterze" || zle "G13b: $(cat "$T/zenity" "$T/terminal" 2>&1)"
 okno "$(uruchom 't Details')" 1
 grep -q 'less -R' "$T/terminal" && grep -q '2026-12-07_085050.log' "$T/terminal" && ok "G13c Szczegóły otwierają log" || zle "G13c: $(cat "$T/terminal" 2>&1)"
