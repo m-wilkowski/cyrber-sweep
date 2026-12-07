@@ -196,7 +196,7 @@ kontrola_kopii() {
         -o short-unix -g 'Kopia zakończona' 2>/dev/null | tail -1)
     if [ -z "$linia" ]; then
         echo "   $ZN_UWAGA $(t 'the journal has no trace of a successful backup (check: backup-restic snapshots)')"
-        wynik uwaga Kopia "$(t 'no trace in the journal')"
+        wynik uwaga Kopia "$(t 'no trace in the journal')" "" "systemctl --user start backup-restic.service"
         return 0
     fi
     kiedy=${linia%%.*}
@@ -217,11 +217,11 @@ kontrola_kopii() {
     fi
     if [ "$godzin" -gt 48 ]; then
         echo "   $ZN_UWAGA $(t 'last backup more than 2 days ago:') journalctl --user -u backup-restic"
-        wynik uwaga Kopia "restic $(t '%s h ago' "$godzin")"
+        wynik uwaga Kopia "restic $(t '%s h ago' "$godzin")" "" "systemctl --user start backup-restic.service"
     elif [ "$kod" != 0 ] && [ "$kod" != 3 ]; then
-        wynik uwaga Kopia "restic $(t 'ended with code %s' "$kod")"
+        wynik uwaga Kopia "restic $(t 'ended with code %s' "$kod")" "" "systemctl --user start backup-restic.service"
     elif [ "$timer" -eq 0 ]; then
-        wynik uwaga Kopia "backup-restic.timer $(t 'disabled, step 4')"
+        wynik uwaga Kopia "backup-restic.timer $(t 'disabled, step 4')" "" "systemctl --user enable --now backup-restic.timer"
     elif [ -n "$spr_kod" ] && [ "$spr_kod" != 0 ]; then
         wynik uwaga Kopia "restic check $(t 'reported an error, step 4')"
     elif [ "$spr_dni" -gt 14 ]; then

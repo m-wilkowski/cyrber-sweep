@@ -335,7 +335,7 @@ aktualizuj_narzedzia() {
             wynik ok Narzędzia "$(t 'all up to date')"
         fi
     else
-        wynik blad Narzędzia "$(t 'errors during the update, the next run will try again')"
+        wynik blad Narzędzia "$(t 'errors during the update, the next run will try again')" "" "sweep --all"
     fi
 }
 
