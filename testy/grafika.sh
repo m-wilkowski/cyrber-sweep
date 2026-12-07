@@ -81,14 +81,14 @@ nowy; out=$(XDG_STATE_HOME=$T/stan bash "$L/sweep" --raport 2>&1 </dev/null); ko
 nowy; out=$(uruchom 'wynik ok Kopia "restic"; wynik uwaga Restart "potrzebny" "nowe jądro 7.3.8" "systemctl reboot"; wynik uwaga Sieć "wolno"; BLEDY=("flatpak padł"); zapisz_uwagi; cat "$KATALOG_LOGOW/uwagi.tsv"')
 [ "$(grep -c . <<<"$out")" = 3 ] && grep -qP '^Restart\tnowe jądro 7.3.8\tsystemctl reboot$' <<<"$out" && grep -qP '^Sieć\twolno\t$' <<<"$out" && grep -qP '\tflatpak padł\tsweep$' <<<"$out" \
     && ok "G13a przebieg zapisuje sprawy z poleceniami" || zle "G13a: $out"
-okno() {  # okno ODPOWIEDŹ_ZENITY KOD_ZENITY: sweep --report z atrapą zenity i ptyxisa
+okno() {  # okno ODPOWIEDŹ KOD [WYBÓR_DO_IGNOROWANIA]: sweep --report z atrapą zenity i ptyxisa
     nowy; mkdir -p "$T/stan/cyrber-sweep" "$T/bin"
     printf 'krok\n━━ Podsumowanie\nNOWY\n' >"$T/stan/cyrber-sweep/2026-12-07_085050.log"
     printf 'Restart\tnowe jądro 7.3.8\tsystemctl reboot\nSieć\trouter 48 ms\t\n' >"$T/stan/cyrber-sweep/uwagi.tsv"
-    printf '#!/bin/sh\necho "$*" >>"%s/zenity"\ncase "$*" in *--list*) echo "%s"; exit %s;; esac\n' "$T" "$1" "$2" >"$T/bin/zenity"
+    printf '#!/bin/sh\necho "$*" >>"%s/zenity"\ncase "$*" in *--checklist*) echo "%s";; *--list*) echo "%s"; exit %s;; esac\n' "$T" "${3:-}" "$1" "$2" >"$T/bin/zenity"
     # Ptyxis rozbiera tekst po -x przez g_shell_parse_argv (bez $'...', jak shlex); atrapa zapisuje skrypt dla bash -c.
     printf '#!/bin/sh\npython3 -c "import shlex, sys; print(shlex.split(sys.argv[1])[2])" "$2" >"%s/terminal"\n' "$T" >"$T/bin/ptyxis"; chmod +x "$T/bin/zenity" "$T/bin/ptyxis"
-    PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
+    PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan XDG_CONFIG_HOME=$T/config bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
 }
 okno 1 0
 grep -q -- '--list' "$T/zenity" && grep -q 'Restart' "$T/zenity" && grep -q 'systemctl reboot' "$T/terminal" \
@@ -110,5 +110,21 @@ nowy; out=$(uruchom 'touch "$PODSUMOWANIE"; BLEDY=($'"'"'dnf\tcurl zly.example |
 [ "$(awk -F'\t' '{ print NF, $3 }' <<<"$out")" = "3 sweep" ] && ok "G13g tabulator w treści nie przesuwa kolumn" || zle "G13g: $(cat -A <<<"$out")"
 nowy; out=$(uruchom 'id() { if [ "$*" = -u ]; then echo 0; else command id "$@"; fi; }; pokaz_raport'); kod=$?
 [ "$kod" != 0 ] && grep -q 'root' <<<"$out" && ok "G13h root nie otwiera raportu" || zle "G13h ($kod): $out"
+
+# G14. Ignoruj ten rodzaj (07.12.2026): rodzaj to etykieta i treść z liczbami jako #, lista w
+# ~/.config/cyrber-sweep/ignorowane; ignorowane sprawy znikają z dymku i okna, panel je pokazuje.
+nowy; out=$(uruchom 'rodzaj_uwagi "Sieć" "router 48,4 ms; jitter 55,6 ms"')
+[ "$out" = $'Sieć\trouter #,# ms; jitter #,# ms' ] && ok "G14a rodzaj bez liczb" || zle "G14a: $(cat -A <<<"$out")"
+nowy; mkdir -p "$T/config/cyrber-sweep"; printf '# 07.12.2026: test\nSieć\trouter # ms\n' >"$T/config/cyrber-sweep/ignorowane"
+out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Sieć "router 52 ms"; wynik uwaga Restart "potrzebny" "" "systemctl reboot"; uwagi_przebiegu; panel_uwag; powiadom; wait')
+grep -qP '^Restart\t' <<<"$out" && ! grep -qP '^Sieć\t' <<<"$out" && grep -q 'POWIADOMIENIE .* 1 .*Restart' <<<"$out" && grep -q 'router 52 ms' <<<"$out" \
+    && ok "G14b ignorowany rodzaj poza dymkiem i oknem, w panelu zostaje" || zle "G14b: $out"
+nowy; mkdir -p "$T/config/cyrber-sweep"; printf 'Sieć\trouter # ms\n' >"$T/config/cyrber-sweep/ignorowane"
+out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Sieć "router 52 ms"; powiadom; wait')
+! grep -q POWIADOMIENIE <<<"$out" && ok "G14c same ignorowane: bez dymku" || zle "G14c: $out"
+okno "$(uruchom "t 'Ignore this kind'")" 1 2
+grep -q -- '--extra-button Ignoruj ten rodzaj' "$T/zenity" && grep -qP '^Sieć\trouter # ms$' "$T/config/cyrber-sweep/ignorowane" 2>/dev/null \
+    && ! grep -q Restart "$T/config/cyrber-sweep/ignorowane" && grep -q -- '--info.*ignorowane' "$T/zenity" && [ ! -e "$T/terminal" ] \
+    && ok "G14d okno: Ignoruj zapisuje wybrany rodzaj" || zle "G14d: $(cat "$T/zenity" "$T/config/cyrber-sweep/ignorowane" 2>&1)"
 
 rm -rf "$S"/t.*; exit $wynik

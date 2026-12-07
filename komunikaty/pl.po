@@ -1657,3 +1657,15 @@ msgstr "Enter uruchamia, zamknięcie okna przerywa: "
 
 msgid "root does not open the report; run sweep --report from your own account"
 msgstr "root nie otwiera raportu; uruchom sweep --raport ze swojego konta"
+
+msgid "Ignore this kind"
+msgstr "Ignoruj ten rodzaj"
+
+msgid "Which items should no longer be reported?"
+msgstr "Których spraw nie zgłaszać więcej?"
+
+msgid "from the Sweep window"
+msgstr "z okna Sweep"
+
+msgid "Hidden. To report them again, delete their lines from %s"
+msgstr "Ukryte. Żeby znów je zgłaszać, usuń ich wiersze z %s"

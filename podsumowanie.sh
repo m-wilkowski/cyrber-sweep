@@ -182,11 +182,22 @@ PY
 # uwagi_przebiegu: pozycje panelu uwag jako „etykieta<TAB>treść<TAB>polecenie naprawy”; błąd
 # przebiegu naprawia ponowny przebieg.
 # Tabulator i nowa linia w treści (np. stderr narzędzia) przesunęłyby kolumny, więc stają się spacją.
+# Rodzaje, które Michał kazał ignorować w oknie spraw, pomija dymek i okno; panel w terminalu je pokazuje.
 uwagi_przebiegu() {
-    local tresc
-    posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" -v OFS='\t' '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2, ($4 != "" ? $4 : $3), $5 }'
-    for tresc in "${BLEDY[@]}"; do printf '%s\t%s\tsweep\n' "$(t Error)" "${tresc//[$'\t\n']/ }"; done
+    local tresc etykieta polecenie
+    {
+        posortowane_wyniki | awk -F'\t' -v bledy="$(t Errors)" -v OFS='\t' '($1 == "uwaga" || $1 == "blad") && $2 != bledy { print $2, ($4 != "" ? $4 : $3), $5 }'
+        for tresc in "${BLEDY[@]}"; do printf '%s\t%s\tsweep\n' "$(t Error)" "${tresc//[$'\t\n']/ }"; done
+    } | while IFS=$'\t' read -r etykieta tresc polecenie; do
+        [ -f "$PLIK_IGNOROWANYCH" ] && grep -qxF -- "$(rodzaj_uwagi "$etykieta" "$tresc")" "$PLIK_IGNOROWANYCH" && continue
+        printf '%s\t%s\t%s\n' "$etykieta" "$tresc" "$polecenie"
+    done
 }
+
+# rodzaj_uwagi ETYKIETA TREŚĆ: rodzaj sprawy do listy ignorowanych; liczby jako #, więc „router 48 ms”
+# i „router 52 ms” to ten sam rodzaj.
+PLIK_IGNOROWANYCH="${XDG_CONFIG_HOME:-$HOME/.config}/cyrber-sweep/ignorowane"
+rodzaj_uwagi() { printf '%s\t%s\n' "$1" "$(sed 's/[0-9]\+/#/g' <<<"$2")"; }
 
 # Napraw uruchamia tylko te polecenia; uwagi.tsv leży w ~ i nie może przemycić innego polecenia.
 POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep" "sweep --all"
@@ -248,6 +259,27 @@ pokaz_raport() {
     tail -n "+${od:-1}" "$ostatni"
 }
 
+# ignoruj_z_okna PLIK_UWAG: zenity nie podaje zaznaczenia przy dodatkowym przycisku, więc drugie okno
+# pyta, które sprawy ukryć; ich rodzaje trafiają do listy ignorowanych z datą.
+ignoruj_z_okna() {
+    local wybrane nr etykieta tresc _p kolumny=() n=0
+    while IFS=$'\t' read -r etykieta tresc _p; do
+        n=$((n + 1)); kolumny+=(FALSE "$n" "$etykieta" "$tresc")
+    done <"$1"
+    wybrane=$(zenity --list --checklist --title Sweep --width 900 --height 400 --text "$(t 'Which items should no longer be reported?')" \
+        --column "" --column nr --column "$(t Item)" --column "$(t Details)" --hide-column 2 --print-column 2 --separator ' ' "${kolumny[@]}")
+    [ -n "$wybrane" ] || return 0
+    mkdir -p "$(dirname "$PLIK_IGNOROWANYCH")"
+    {
+        echo "# $(date +%d.%m.%Y): $(t 'from the Sweep window')"
+        for nr in $wybrane; do
+            IFS=$'\t' read -r etykieta tresc _p < <(sed -n "${nr}p" "$1")
+            rodzaj_uwagi "$etykieta" "$tresc"
+        done
+    } >>"$PLIK_IGNOROWANYCH"
+    zenity --info --title Sweep --text "$(t 'Hidden. To report them again, delete their lines from %s' "$PLIK_IGNOROWANYCH")"
+}
+
 # okno_uwag PLIK_UWAG LOG: lista spraw z ostatniego przebiegu w oknie zenity. Napraw uruchamia
 # polecenie sprawy w terminalu (sudo zapyta tam o hasło), a sprawa bez polecenia pokazuje poradę;
 # Szczegóły otwierają log od podsumowania.
@@ -263,8 +295,11 @@ okno_uwag() {
     wybor=$(zenity --list --radiolist --title Sweep --width 900 --height 400 \
         --text "$(tn $((${#kolumny[@]} / 5)) '%d item needs attention' '%d items need attention' $((${#kolumny[@]} / 5)))" \
         --column "" --column nr --column "$(t Item)" --column "$(t Details)" --column "$(t Fix)" \
-        --hide-column 2 --print-column 2 --ok-label "$(t Fix)" --extra-button "$(t Details)" --cancel-label "$(t Close)" \
-        "${kolumny[@]}")
+        --hide-column 2 --print-column 2 --ok-label "$(t Fix)" --extra-button "$(t Details)" \
+        --extra-button "$(t 'Ignore this kind')" --cancel-label "$(t Close)" "${kolumny[@]}")
+    if [ "$wybor" = "$(t 'Ignore this kind')" ]; then
+        ignoruj_z_okna "$plik"; return 0
+    fi
     if [ "$wybor" = "$(t Details)" ]; then
         od=$(grep -n '^━━ ' "$log" | tail -1 | cut -d: -f1)
         w_terminalu "less -R +${od:-1}g $(printf '%q' "$log")"
