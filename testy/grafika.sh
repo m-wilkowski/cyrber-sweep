@@ -32,10 +32,17 @@ nowy; out=$(script -qec "bash -c 'set -u; for m in $L/*.sh; do . \$m; done; prin
 [ -z "$out" ] && out=$(uruchom 'SZARY=S ZOLTY=Z ZWYKLY=X; koloruj_linie <<<"$(printf "   zwykła\n   UWAGA: coś")"')
 grep -q '^S   zwykłaX' <<<"$out" && grep -q '^Z   UWAGA: cośX' <<<"$out" && ok "G6 kolory stanu" || zle "G6 kolory: $(cat -v <<<"$out")"
 
-# G7. Podsumowanie pokazuje logo Cyrber: 16 wierszy, kolor tekstu terminala (bez kodów ESC).
-logo="$L/cyrber-logo.txt"
-[ -f "$logo" ] && [ "$(wc -l <"$logo")" = 16 ] && ! grep -q $'\x1b' "$logo" && grep -q 'cyrber-logo.txt' "$L/podsumowanie.sh" \
-    && ok "G7 logo Cyrber w podsumowaniu" || zle "G7 brak logo Cyrber w podsumowaniu"
+# G7. Podsumowanie pokazuje logo Sweep (ikona Monolit, 07.12.2026 zamiast wilka Cyrber): 16 wierszy,
+# strzałka w kolorze tekstu terminala, ptaszek na niebiesko.
+logo="$L/sweep-logo.txt"
+[ -f "$logo" ] && [ "$(wc -l <"$logo")" = 16 ] && grep -q $'\x1b\[34m' "$logo" && grep -q 'sweep-logo.txt' "$L/podsumowanie.sh" \
+    && [ ! -e "$L/cyrber-logo.txt" ] && ! grep -q 'cyrber-logo' "$L/podsumowanie.sh" \
+    && ok "G7 logo Sweep w podsumowaniu" || zle "G7 brak logo Sweep w podsumowaniu"
+# G15. Nazwa widoczna to „Sweep” (07.12.2026): baner, dymek, nagłówek podsumowania i skrót w menu.
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; baner tryb plan; wynik uwaga Sieć "wolno"; powiadom; wait')
+grep -q 'Sweep · ' <<<"$out" && grep -q 'POWIADOMIENIE -a Sweep ' <<<"$out" && ! grep -q 'Cyrber' <<<"$out" \
+    && grep -q '^Name=Sweep$' "$L/dane/cyrber-sweep.desktop" && ! grep -q 'Cyrber Sweep' "$L/podsumowanie.sh" \
+    && ok "G15 nazwa Sweep w banerze, dymku i menu" || zle "G15: $out"
 
 # G8. Czas kroku w logu z jednym ⏱.
 nowy; uruchom 'KROK_START=$EPOCHREALTIME KROK_NAZWA=System; zakoncz_krok' >/dev/null
@@ -47,7 +54,7 @@ kolejnosc=$(grep -nE 'Worktree gita|otwarty 1$|otwarty 200$|200 w toku' "$T/log"
 [ "$kolejnosc" = "-- Worktree gita:|   otwarty 1|   otwarty 200|   200 w toku|" ] && ! grep -q otwarty <<<"$out" && grep -q '200 w toku' <<<"$out" \
     && ok "G9 linie tylko do logu na swoim miejscu" || zle "G9 kolejność w logu: $kolejnosc; ekran: $(head -3 <<<"$out")"
 
-# G10. Powiadomienie z ikoną Cyrber Sweep tylko wtedy, gdy coś wymaga uwagi (04.12.2026).
+# G10. Powiadomienie z ikoną Sweep tylko wtedy, gdy coś wymaga uwagi (04.12.2026).
 nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
 grep -q 'POWIADOMIENIE .*-i cyrber-sweep.*2 .*Bezpieczeństwo' <<<"$out" && ok "G10a powiadomienie z ikoną" || zle "G10a: $out"
 nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; powiadom')

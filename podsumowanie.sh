@@ -152,7 +152,7 @@ szer = max([12] + [len(e) + 1 for _, e, _ in wyniki])
 znaki = {"ok": ("32", "✓"), "uwaga": ("33", "!"), "blad": ("31", "✗"), "info": ("90", "·")}
 kreska = {"type": "custom", "format": "{#90}" + "─" * 52}
 moduly = ["title", kreska,
-          {"type": "custom", "format": "{#1;34}Cyrber Sweep" + " " * 2 + "{#}" + czysc(naglowek)}]
+          {"type": "custom", "format": "{#1;34}Sweep" + " " * 2 + "{#}" + czysc(naglowek)}]
 for stan, etykieta, tekst in wyniki:
     kolor, znak = znaki.get(stan, znaki["info"])
     # Kolor tylko dla stanu: wiersze ✓ i · szare, uwagi i błędy zwykłym, jasnym tekstem.
@@ -164,9 +164,9 @@ for etykieta, tekst in maszyna:
     moduly.append({"type": "custom", "format": "{#34}" + ("  " + etykieta).ljust(szer + 2) + "{#}" + czysc(tekst)})
 moduly += [kreska, {"type": "colors", "symbol": "circle", "paddingLeft": 0}]
 wysokosc = len(moduly) + 1
-# Logo Cyrber (wilk Cerber) w znakach ósemkowych, bez kolorów: terminal rysuje je kolorem tekstu.
-# Generator: narzedzia/cyrber-logo-gen.py w repo (źródło PNG pobiera się osobno, poza repo). Bez pliku wbudowane logo Fedory.
-logo = os.path.join(os.environ["KATALOG_LOGO"], "cyrber-logo.txt")
+# Logo Sweep (ikona Monolit) w znakach ósemkowych: strzałka kolorem tekstu terminala, ptaszek niebieski.
+# Generator: narzedzia/logo-gen.py z warstwami narzedzia/logo-*.svg. Bez pliku wbudowane logo Fedory.
+logo = os.path.join(os.environ["KATALOG_LOGO"], "sweep-logo.txt")
 zrodlo = {"type": "file-raw", "source": logo} if os.path.exists(logo) else {"type": "builtin", "source": "Fedora"}
 # Wysokość logo z pliku, żeby wyśrodkować je względem kolumny wyników.
 wiersze_logo = sum(1 for _ in open(logo, encoding="utf-8")) if os.path.exists(logo) else 18
@@ -206,7 +206,7 @@ POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep" "swe
 # zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
 zapisz_uwagi() { uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"; }
 
-# powiadom: dymek z ikoną Cyrber Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
+# powiadom: dymek z ikoną Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
 # i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła. Treść to pierwsza pozycja panelu
 # uwag, liczba jest liczbą jego pozycji, a kliknięcie otwiera okno uwag (sweep --report).
 # Dymek czeka na kliknięcie w tle, odporny na zamknięcie terminala, a przebieg kończy się od razu.
@@ -220,7 +220,7 @@ powiadom() {
     (
         trap '' HUP
         export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus"
-        case $(jako_wlasciciel notify-send -a "Cyrber Sweep" -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
+        case $(jako_wlasciciel notify-send -a Sweep -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
                 -A default="$(t 'Show report')" -A raport="$(t 'Show report')" \
                 "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" "$pierwsza") in
             default|raport) jako_wlasciciel "$MODULY/sweep" --report >/dev/null ;;

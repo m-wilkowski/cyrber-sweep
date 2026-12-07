@@ -13,15 +13,15 @@ printf '#!/bin/bash\n[ "$1" = -u ] && echo 0 || exec /usr/bin/id "$@"\n' >"$S/at
 # stat -c '%%u %%a' ŚCIEŻKA: wszystko należy do roota, a ścieżka z $ZAPISYWALNY ma 0666.
 printf '#!/bin/bash\nfor p in "${@:3}"; do [ "$p" = "${ZAPISYWALNY:-}" ] && echo "0 666" || echo "0 755"; done\n' >"$S/atrapy/stat"
 chmod +x "$S/atrapy/"*
-cp "$L"/sweep "$L"/*.sh "$L"/cyrber-logo.txt "$S/kod/"
+cp "$L"/sweep "$L"/*.sh "$L"/sweep-logo.txt "$S/kod/"
 jako_root() { env -u XDG_STATE_HOME -u PKEXEC_UID HOME="$S/dom" PATH="$S/atrapy:$PATH" "$@" bash "$S/kod/sweep" --kwarantanna 2>&1 </dev/null; }
 
 # I1. install.sh: kod roota 0644, sweep i katalog 0755, polecenie jako dowiązanie, bez samego instalatora.
-P="$S/prefix"; mkdir "$P"
+P="$S/prefix"; mkdir -p "$P/lib/cyrber-sweep"; touch "$P/lib/cyrber-sweep/cyrber-logo.txt"  # po wersji z wilkiem
 bledy_instalacji=$(unshare -r env PREFIX="$P" bash "$L/install.sh" 2>&1 >/dev/null)
 lib="$P/lib/cyrber-sweep"
 [ "$(stat -c %a "$lib")" = 755 ] && [ "$(stat -c %a "$lib/sweep")" = 755 ] && [ "$(stat -c %a "$lib/wspolne.sh")" = 644 ] &&
-    [ -f "$lib/cyrber-logo.txt" ] && [ ! -e "$lib/install.sh" ] && [ "$(readlink "$P/bin/sweep")" = "$lib/sweep" ] &&
+    [ -f "$lib/sweep-logo.txt" ] && [ ! -e "$lib/cyrber-logo.txt" ] && [ ! -e "$lib/install.sh" ] && [ "$(readlink "$P/bin/sweep")" = "$lib/sweep" ] &&
     ok "I1 install.sh: pliki, uprawnienia i dowiązanie" || zle "I1 install.sh: $(ls -lR "$P" 2>&1 | head -20)"
 unshare -r bash -c '[ "$(stat -c %u "$1/wspolne.sh")" = 0 ]' _ "$lib" && ok "I1b właściciel root" || zle "I1b właściciel inny niż root"
 # I1f. Ikona i skrót w menu w $PREFIX/share, gdzie szuka ich GNOME.

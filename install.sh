@@ -1,5 +1,5 @@
 #!/bin/bash
-# Instaluje Cyrber Sweep: kod w $PREFIX/lib/cyrber-sweep (właściciel root, 0755/0644), polecenie
+# Instaluje Sweep: kod w $PREFIX/lib/cyrber-sweep (właściciel root, 0755/0644), polecenie
 # $PREFIX/bin/sweep, tłumaczenia w $PREFIX/share/locale, ikona i skrót w menu w $PREFIX/share. Domyślnie PREFIX=/usr/local. Uruchom: sudo ./install.sh
 # Budowa pakietu: PREFIX=/usr DESTDIR=KATALOG ./install.sh bez roota, właściciela ustawia pakiet.
 # Testy wczytują wszystkie *.sh z katalogu jako moduły; wczytany instalator nic nie robi.
@@ -17,10 +17,12 @@ ZRODLO=$(cd "$(dirname "$0")" && pwd)
 PREFIX=${PREFIX:-/usr/local}
 CEL=$PREFIX/lib/cyrber-sweep
 install -d "${WLASCICIEL[@]}" -m 0755 "$DESTDIR$CEL" "$DESTDIR$PREFIX/bin"
-for f in "$ZRODLO"/*.sh "$ZRODLO/cyrber-logo.txt"; do
+for f in "$ZRODLO"/*.sh "$ZRODLO/sweep-logo.txt"; do
     [ "$f" = "$ZRODLO/install.sh" ] || install "${WLASCICIEL[@]}" -m 0644 "$f" "$DESTDIR$CEL/"
 done
 install "${WLASCICIEL[@]}" -m 0755 "$ZRODLO/sweep" "$DESTDIR$CEL/sweep"
+# Logo z wilkiem Cyrber zastąpiło 07.12.2026 logo Sweep; stary plik nie może zostać po aktualizacji.
+rm -f -- "$DESTDIR$CEL/cyrber-logo.txt"
 ln -sfn "$CEL/sweep" "$DESTDIR$PREFIX/bin/sweep"
 for po in "$ZRODLO"/komunikaty/*.po; do
     jezyk=$(basename "$po" .po)

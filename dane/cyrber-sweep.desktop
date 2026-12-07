@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Cyrber Sweep
+Name=Sweep
 Comment=Update, clean up and check the system
 Comment[pl]=Aktualizacja, sprzątanie i kontrola systemu
 Exec=sweep
