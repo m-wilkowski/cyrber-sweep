@@ -86,8 +86,8 @@ c=$(JEZYK=en HOME=$T bash "$L/sweep" --cokolwiek 2>&1); kod=$?
 nowy; out=$(JEZYK=en uruchom 'TYLKO_STAN=1 TYLKO_SIEC=0; BLEDY=(x); wynik uwaga Zdrowie "disk full"; wynik ok Sieć "cable"
     baner "$(t "status only")" plan; krok "4/6 $(t Checks)" "$(t "security, health, dependencies, network, manual updates")"; pokaz_podsumowanie')
 grep -q 'Health.*disk full' <<<"$out" && grep -q '✓ Network' <<<"$out" && grep -q 'Needs attention' <<<"$out" &&
-    grep -q '1 error, list' <<<"$out" && grep -qE 'Cyrber Sweep · [A-Z][a-z]+day, [0-9]{4}-[0-9]{2}-[0-9]{2}' <<<"$out" &&
-    grep -qE '^Run: [0-9]{4}-[0-9]{2}-[0-9]{2} ' <<<"$out" && grep -q '━━ Checks' <<<"$out" && ! polskie <<<"$out" &&
+    grep -q '1 error, list' <<<"$out" && grep -qE 'Sweep · [A-Z][a-z]+day, [0-9]{4}-[0-9]{2}-[0-9]{2}' <<<"$out" &&
+    ! grep -q 'Cyrber Sweep' <<<"$out" && grep -qE '^Run: [0-9]{4}-[0-9]{2}-[0-9]{2} ' <<<"$out" && grep -q '━━ Checks' <<<"$out" && ! polskie <<<"$out" &&
     ok "J11 podsumowanie po angielsku" || zle "J11: $out"
 
 # J12. Znak dziesiętny: po polsku przecinek, po angielsku kropka.

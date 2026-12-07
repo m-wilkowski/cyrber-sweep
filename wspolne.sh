@@ -86,7 +86,7 @@ krok() {
 # Baner na starcie: data, tryb i plan przebiegu w zaokrąglonej ramce.
 baner() {
     local tryb=$1 plan=$2 wew=$((SZEROKOSC - 4)) l1 l2
-    l1="Cyrber Sweep · $(data "$(t '%%A, %%F, %%H:%%M')")"
+    l1="Sweep · $(data "$(t '%%A, %%F, %%H:%%M')")"
     l2="$tryb · $plan"
     printf '%s╭%s╮%s\n' "$NIEBIESKI" "$(powtorz ─ $((SZEROKOSC - 2)))" "$ZWYKLY"
     printf '%s│%s %s%s%s%*s %s│%s\n' "$NIEBIESKI" "$ZWYKLY" "$GRUBO" "$l1" "$ZWYKLY" $((wew - ${#l1})) '' "$NIEBIESKI" "$ZWYKLY"
