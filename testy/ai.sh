@@ -39,6 +39,11 @@ out=$(cat "$T/uwagi-ai.tsv" 2>&1)
 [ "$out" = "$(printf '1\tsłabe Wi-Fi\tśrednia\tnmcli dev wifi list\n2\tnowe jądro\twysoka\t')" ] && [ ! -e "$T/uwagi-ai.tsv.trwa" ] \
     && ok "A3 tylko poprawne wiersze, bez rm -rf" || zle "A3: $out"
 
+# A8. Znaki sterujące (ESC, CR) mogłyby ukryć część polecenia w terminalu, więc taki wiersz odpada.
+nowy; atrapa_claude "$(printf '1\tx\tniska\tls\033[8m; reboot\n2\tx\tniska\tls\rreboot\n')"
+uruchom "ANALIZA_AI=claude; $przebieg; analiza_ai; wait" >/dev/null
+[ -f "$T/uwagi-ai.tsv" ] && [ ! -s "$T/uwagi-ai.tsv" ] && ok "A8 bez znaków sterujących w poleceniu" || zle "A8: $(cat -A "$T/uwagi-ai.tsv" 2>&1)"
+
 # A4. Nowy przebieg kasuje analizę poprzedniego, bo numery spraw się zmieniają.
 nowy; printf '1\tstare\tniska\tls\n' >"$T/uwagi-ai.tsv"; uruchom "$przebieg" >/dev/null
 [ ! -e "$T/uwagi-ai.tsv" ] && ok "A4 zapisz_uwagi kasuje starą analizę" || zle "A4: $(cat "$T/uwagi-ai.tsv")"
