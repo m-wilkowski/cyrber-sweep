@@ -100,4 +100,20 @@ sprawdz "U21a dnf bez akcji snappera" '^uwaga\tBezpieczeństwo\t.*snapper\.actio
 nowy; touch "$T/snapper.actions"; out=$(uruchom "$snapper; AKCJE_SNAPPERA=\$T/snapper.actions; kontrola_migawek")
 [ ! -s "$T/pods" ] && grep -q '^-- Migawki: 1' <<<"$out" && ok "U21b akcja snappera bez uwagi" || zle "U21b: $out | $(cat "$T/pods" 2>/dev/null)"
 
+# U22-U26. Polecenie naprawy (piąte pole) dla spraw, które jedno polecenie naprawia (07.12.2026,
+# Michał: okno spraw ma naprawiać, nie tylko radzić). Kopia i timer to usługi użytkownika.
+kopia brak 0; sprawdz "U22 brak śladu kopii: Napraw uruchamia kopię" '^uwaga\tKopia\t.*\t\tsystemctl --user start backup-restic\.service$'
+kopia 72 0; sprawdz "U23 stara kopia: Napraw uruchamia kopię" '^uwaga\tKopia\trestic 72.*\t\tsystemctl --user start backup-restic\.service$'
+kopia 1 1; sprawdz "U24 kopia z błędem: Napraw powtarza kopię" '^uwaga\tKopia\trestic .*\t\tsystemctl --user start backup-restic\.service$'
+nowy; mkdir -p "$T/dom/.config/systemd/user"; touch "$T/dom/.config/systemd/user/backup-restic.service"
+out=$(HOME=$T/dom uruchom 'UID_WLASCICIELA=1000; journalctl() { echo "$(date +%s).0 host backup: Kopia zakończona (kod 0)"; }; systemctl_uz() { return 1; }; kontrola_kopii')
+sprawdz "U25 wyłączony timer: Napraw go włącza" '^uwaga\tKopia\tbackup-restic\.timer.*\t\tsystemctl --user enable --now backup-restic\.timer$'
+nowy; out=$(uruchom 'ZMIANY=(); wtyczki() { :; }; aktualizuj() { :; }; aktualizuj_npm() { :; }; aktualizuj_cargo() { :; }; aktualizuj_pip_user() { :; }
+    aktualizuj_binarki() { BLEDY+=("gh (pobranie)"); }; podsumuj_narzedzia() { :; }; ZNACZNIK_NARZEDZI=$T/znacznik; aktualizuj_narzedzia')
+sprawdz "U26 błąd narzędzi: Napraw powtarza aktualizację" '^blad\tNarzędzia\t.*\t\tsweep --all$'
+# U27. Każde polecenie naprawy z kodu jest na liście, którą okno spraw uruchamia.
+brak=$(grep -ohP 'wynik (uwaga|blad) .*" "" "\K[^"]+(?="$)' "$L"/*.sh | sort -u | while read -r p; do
+    uruchom 'printf "%s\n" "${POLECENIA_NAPRAWY[@]}"' | grep -qxF -- "$p" || echo "$p"; done)
+[ -z "$brak" ] && ok "U27 polecenia napraw na liście okna" || zle "U27 poza listą POLECENIA_NAPRAWY: $brak"
+
 rm -rf "$S"/t.*; exit $wynik

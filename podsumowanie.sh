@@ -189,7 +189,8 @@ uwagi_przebiegu() {
 }
 
 # Napraw uruchamia tylko te polecenia; uwagi.tsv leży w ~ i nie może przemycić innego polecenia.
-POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep")
+POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep" "sweep --all"
+    "systemctl --user start backup-restic.service" "systemctl --user enable --now backup-restic.timer")
 
 # zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
 zapisz_uwagi() { uwagi_przebiegu | do_pliku_wlasciciela "$KATALOG_LOGOW/uwagi.tsv"; }
