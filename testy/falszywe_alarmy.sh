@@ -31,12 +31,22 @@ nowy; mkdir -p "$T/home"; out=$(HOME=$T/home uruchom 'kontrola_kopii')
 w_pods '^info\tKopia' && ! w_pods '^uwaga\tKopia' && ! grep -q UWAGA <<<"$out" && ok "6f brak usługi kopii to informacja" || zle "6f brak usługi kopii to uwaga: $out"
 
 # 7. Błąd sieci w sprawdzaniu aktualizacji to błąd, a nie „aktualne”.
-nowy; out=$(uruchom 'flatpak() { [ "$1" = remote-ls ] && return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
+nowy; out=$(uruchom 'sleep() { :; }; flatpak() { [ "$1" = remote-ls ] && return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
 grep -q BLAD <<<"$out" && ok "7a flatpak: awaria remote-ls zgłoszona" || zle "7a flatpak: awaria remote-ls jako brak aktualizacji"
 # 7a2. Błąd podaje przyczynę od flatpaka: 06.12.2026 padło lokalne repo debug-origin po Nuntio,
 #      a sweep zgłosił „brak sieci albo Flathub nie odpowiada”.
-nowy; out=$(uruchom 'flatpak() { echo "Warning: x" >&2; echo "błąd: Nie można wczytać podsumowania z repozytorium debug-origin" >&2; return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
+nowy; out=$(uruchom 'sleep() { :; }; flatpak() { echo "Warning: x" >&2; echo "błąd: Nie można wczytać podsumowania z repozytorium debug-origin" >&2; return 1; }; SYSTEM_OPIS=""; aktualizuj_flatpaki')
 grep -q 'BLAD: .*debug-origin' <<<"$out" && ! grep -qE 'brak sieci|no network' <<<"$out" && ok "7a2 flatpak: błąd z przyczyną od flatpaka" || zle "7a2: $out"
+# 7a3. Chwilowa awaria (07.12.2026 rejestr Fedory nie oddał indeksu) nie jest błędem, gdy kolejna próba
+#      się udaje; po trzech nieudanych próbach błąd zostaje. sleep() bez czekania w teście.
+atrapa_flatpak='sleep() { :; }; flatpak() { case $1 in
+    remote-ls) n=$(($(cat "$T/proby" 2>/dev/null || echo 0) + 1)); echo $n >"$T/proby"; [ $n -ge "$UDANA" ] || { echo "błąd: chwilowy" >&2; return 1; }; echo app/x ;;
+    update) touch "$T/zaktualizowane" ;; esac; }'
+nowy; out=$(uruchom "UDANA=2; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpaki")
+! grep -q BLAD <<<"$out" && [ "$(cat "$T/proby")" = 2 ] && [ -e "$T/zaktualizowane" ] \
+    && ok "7a3 flatpak: druga próba po chwilowej awarii" || zle "7a3: $(cat "$T/proby") $out"
+nowy; out=$(uruchom "UDANA=9; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpaki")
+grep -q 'BLAD: .*chwilowy' <<<"$out" && [ "$(cat "$T/proby")" = 3 ] && ok "7a4 flatpak: błąd po 3 próbach" || zle "7a4: $(cat "$T/proby") $out"
 nowy; mkdir -p "$T/npm/lib/node_modules"
 out=$(uruchom 'NPM_PREFIX=$T/npm; npm() { echo "{\"error\": {\"code\": \"ENOTFOUND\"}}"; return 1; }; aktualizuj_npm')
 grep -q BLAD <<<"$out" && ok "7b npm: awaria outdated zgłoszona" || zle "7b npm: awaria outdated jako aktualne"
