@@ -6,7 +6,7 @@ export XDG_CONFIG_HOME="$S/config"
 ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
 nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
 uruchom() { bash -c 'export LOG=$T/log PODSUMOWANIE=$T/pods KATALOG_LOGOW=$T HISTORIA_SIECI=$T/siec.csv TYLKO_STAN=0 TYLKO_SIEC=0
-    set -u; for m in '"$L"'/*.sh; do . "$m"; done; BLEDY=(); '"$1" 2>&1; }
+    MODULY='"$L"'; set -u; for m in '"$L"'/*.sh; do . "$m"; done; BLEDY=(); '"$1" 2>&1; }
 
 # G1. Wykres: spadek do 1/4 widać jako niski słupek.
 nowy; out=$(uruchom 'wykres 400 400 380 100')
@@ -39,7 +39,7 @@ logo="$L/sweep-logo.txt"
     && [ ! -e "$L/cyrber-logo.txt" ] && ! grep -q 'cyrber-logo' "$L/podsumowanie.sh" \
     && ok "G7 logo Sweep w podsumowaniu" || zle "G7 brak logo Sweep w podsumowaniu"
 # G15. Nazwa widoczna to „Sweep” (07.12.2026): baner, dymek, nagłówek podsumowania i skrót w menu.
-nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; baner tryb plan; wynik uwaga Sieć "wolno"; powiadom; wait')
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; baner tryb plan; wynik uwaga Sieć "wolno"; powiadom; wait')
 grep -q 'Sweep · ' <<<"$out" && grep -q 'POWIADOMIENIE -a Sweep ' <<<"$out" && ! grep -q 'Cyrber' <<<"$out" \
     && grep -q '^Name=Sweep$' "$L/dane/cyrber-sweep.desktop" && ! grep -q 'Cyrber Sweep' "$L/podsumowanie.sh" \
     && ok "G15 nazwa Sweep w banerze, dymku i menu" || zle "G15: $out"
@@ -55,24 +55,29 @@ kolejnosc=$(grep -nE 'Worktree gita|otwarty 1$|otwarty 200$|200 w toku' "$T/log"
     && ok "G9 linie tylko do logu na swoim miejscu" || zle "G9 kolejność w logu: $kolejnosc; ekran: $(head -3 <<<"$out")"
 
 # G10. Powiadomienie z ikoną Sweep tylko wtedy, gdy coś wymaga uwagi (04.12.2026).
-nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; wynik ok Kopia "restic"; wynik uwaga Bezpieczeństwo "SELinux"; BLEDY=("dnf padł"); powiadom')
 grep -q 'POWIADOMIENIE .*-i cyrber-sweep.*2 .*Bezpieczeństwo' <<<"$out" && ok "G10a powiadomienie z ikoną" || zle "G10a: $out"
-nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik ok Kopia "restic"; powiadom')
+nowy; out=$(uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; wynik ok Kopia "restic"; powiadom')
 [ -z "$out" ] && ok "G10b bez uwag bez powiadomienia" || zle "G10b: $out"
 
 # G11. Dymek mówi, co wymaga uwagi, liczy jak panel i prowadzi do raportu (07.12.2026: „Health, Errors”
 # bez treści, bez kliknięcia, a liczba różna od panelu).
-nowy; out=$(uruchom 'MODULY=/x; notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Restart "potrzebny" "nowe jądro 7.3.8"; wynik uwaga Sieć "wolno"; BLEDY=("flatpak padł"); powiadom; wait')
+nowy; out=$(uruchom 'MODULY=/x; notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; wynik uwaga Restart "potrzebny" "nowe jądro 7.3.8"; wynik uwaga Sieć "wolno"; BLEDY=("flatpak padł"); powiadom; wait')
 grep -q 'POWIADOMIENIE .*3 .*Restart: nowe jądro 7.3.8' <<<"$out" && ok "G11a pierwsza uwaga wprost, liczba jak w panelu" || zle "G11a: $out"
 grep -q 'i 2 inne' <<<"$out" && ok "G11b reszta jako „i N inne”" || zle "G11b: $out"
 grep -q -- '-A default=' <<<"$out" && grep -q -- '-A raport=Pokaż raport' <<<"$out" && grep -q 'desktop-entry:cyrber-sweep' <<<"$out" \
     && ok "G11c akcja „Pokaż raport” i powiązanie z aplikacją" || zle "G11c: $out"
 nowy; mkdir "$T/m"; printf '#!/bin/sh\necho "$*" >"%s/klik"\n' "$T" >"$T/m/sweep"; chmod +x "$T/m/sweep"
-uruchom 'MODULY=$T/m; notify-send() { echo raport; }; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
+uruchom 'MODULY=$T/m; notify-send() { echo raport; }; export -f notify-send; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
 [ "$(cat "$T/klik" 2>/dev/null)" = "--report" ] && ok "G11d kliknięcie otwiera okno uwag (sweep --report)" || zle "G11d: $(cat "$T/klik" 2>&1)"
 nowy; mkdir "$T/m"; printf '#!/bin/sh\necho "$*" >"%s/klik"\n' "$T" >"$T/m/sweep"; chmod +x "$T/m/sweep"
-uruchom 'MODULY=$T/m; notify-send() { :; }; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
+uruchom 'MODULY=$T/m; notify-send() { :; }; export -f notify-send; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
 [ ! -e "$T/klik" ] && ok "G11e zamknięty dymek nic nie otwiera" || zle "G11e: $(cat "$T/klik")"
+# G11f. Dymek czeka na kliknięcie we własnej jednostce systemd, bo zamknięcie okna terminala zabija
+# wszystkie procesy jego jednostki (08.12.2026: kliknięcie po zamknięciu okna nic nie otworzyło).
+rm -f "$S/systemd-run.log"; nowy
+uruchom 'notify-send() { :; }; export -f notify-send; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
+grep -q -- '--user --scope' "$S/systemd-run.log" 2>/dev/null && ok "G11f dymek czeka poza jednostką terminala" || zle "G11f: $(cat "$S/systemd-run.log" 2>&1)"
 
 # G12. sweep --report pokazuje ostatni log od podsumowania, bez nowego przebiegu i bez nowego logu.
 nowy; mkdir -p "$T/stan/cyrber-sweep"; printf 'stary\n━━ Podsumowanie\nSTARY\n' >"$T/stan/cyrber-sweep/2026-12-06_080000.log"
@@ -123,11 +128,11 @@ nowy; out=$(uruchom 'id() { if [ "$*" = -u ]; then echo 0; else command id "$@";
 nowy; out=$(uruchom 'rodzaj_uwagi "Sieć" "router 48,4 ms; jitter 55,6 ms"')
 [ "$out" = $'Sieć\trouter #,# ms; jitter #,# ms' ] && ok "G14a rodzaj bez liczb" || zle "G14a: $(cat -A <<<"$out")"
 nowy; mkdir -p "$T/config/cyrber-sweep"; printf '# 07.12.2026: test\nSieć\trouter # ms\n' >"$T/config/cyrber-sweep/ignorowane"
-out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Sieć "router 52 ms"; wynik uwaga Restart "potrzebny" "" "systemctl reboot"; uwagi_przebiegu; panel_uwag; powiadom; wait')
+out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; wynik uwaga Sieć "router 52 ms"; wynik uwaga Restart "potrzebny" "" "systemctl reboot"; uwagi_przebiegu; panel_uwag; powiadom; wait')
 grep -qP '^Restart\t' <<<"$out" && ! grep -qP '^Sieć\t' <<<"$out" && grep -q 'POWIADOMIENIE .* 1 .*Restart' <<<"$out" && grep -q 'router 52 ms' <<<"$out" \
     && ok "G14b ignorowany rodzaj poza dymkiem i oknem, w panelu zostaje" || zle "G14b: $out"
 nowy; mkdir -p "$T/config/cyrber-sweep"; printf 'Sieć\trouter # ms\n' >"$T/config/cyrber-sweep/ignorowane"
-out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; wynik uwaga Sieć "router 52 ms"; powiadom; wait')
+out=$(XDG_CONFIG_HOME=$T/config uruchom 'notify-send() { echo "POWIADOMIENIE $*" >&2; }; export -f notify-send; wynik uwaga Sieć "router 52 ms"; powiadom; wait')
 ! grep -q POWIADOMIENIE <<<"$out" && ok "G14c same ignorowane: bez dymku" || zle "G14c: $out"
 okno "$(uruchom "t 'Ignore this kind'")" 1 2
 grep -q -- '--extra-button Ignoruj ten rodzaj' "$T/zenity" && grep -qP '^Sieć\trouter # ms$' "$T/config/cyrber-sweep/ignorowane" 2>/dev/null \

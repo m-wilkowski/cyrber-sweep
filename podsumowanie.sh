@@ -213,7 +213,8 @@ zapisz_uwagi() {
 # powiadom: dymek z ikoną Sweep, gdy coś wymaga uwagi; przebieg trwa półtorej minuty
 # i okno terminala bywa wtedy schowane. Bez uwag nic nie wysyła. Treść to pierwsza pozycja panelu
 # uwag, liczba jest liczbą jego pozycji, a kliknięcie otwiera okno uwag (sweep --report).
-# Dymek czeka na kliknięcie w tle, odporny na zamknięcie terminala, a przebieg kończy się od razu.
+# Dymek czeka na kliknięcie we własnej jednostce systemd-run --user, bo zamknięcie okna terminala
+# zabija wszystkie procesy jego jednostki, a przebieg kończy się od razu.
 powiadom() {
     local pozycje ile pierwsza
     pozycje=$(uwagi_przebiegu | awk -F'\t' '{ print $1 ": " $2 }')
@@ -221,15 +222,13 @@ powiadom() {
     [ "$ile" -gt 0 ] && command -v notify-send >/dev/null || return 0
     pierwsza=$(head -1 <<<"$pozycje")
     [ "$ile" -gt 1 ] && pierwsza+=" $(tn $((ile - 1)) 'and %d more' 'and %d more' $((ile - 1)))"
-    (
-        trap '' HUP
-        export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus"
-        case $(jako_wlasciciel notify-send -a Sweep -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
-                -A default="$(t 'Show report')" -A raport="$(t 'Show report')" \
-                "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" "$pierwsza") in
-            default|raport) jako_wlasciciel "$MODULY/sweep" --report >/dev/null ;;
-        esac
-    ) &
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$UID_WLASCICIELA/bus" XDG_RUNTIME_DIR="/run/user/$UID_WLASCICIELA" \
+        jako_wlasciciel systemd-run --user --scope --quiet --collect -- bash -c '
+            case $(notify-send -a Sweep -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
+                    -A default="$1" -A raport="$1" "$2" "$3") in
+                default|raport) "$4" --report >/dev/null ;;
+            esac' _ "$(t 'Show report')" "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" \
+            "$pierwsza" "$MODULY/sweep" &
 }
 
 # w_terminalu POLECENIE: uruchamia POLECENIE w nowym oknie Ptyxisa, które czeka na Enter po końcu.

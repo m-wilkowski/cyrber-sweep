@@ -10,6 +10,9 @@ export KATALOG_LOGOW=$S/logi
 # Podsumowanie z uwagami wysyła dymek przez notify-send, a test nie może go pokazać na pulpicie.
 mkdir -p "$S/bin"; printf '#!/bin/sh\n' >"$S/bin/notify-send"; chmod +x "$S/bin/notify-send"
 export PATH=$S/bin:$PATH
+# Dymek czeka na kliknięcie w osobnej jednostce systemd-run --user, a test nie może jej zakładać:
+# atrapa zapisuje argumenty i uruchamia polecenie po „--” na miejscu.
+printf '#!/bin/sh\necho "$*" >>"%s/systemd-run.log"\nwhile [ "$1" != -- ]; do shift; done; shift\nexec "$@"\n' "$S" >"$S/bin/systemd-run"; chmod +x "$S/bin/systemd-run"
 # wspolne.sh bierze token z `gh auth token` (pęk kluczy przez D-Bus), a gpg, dnf, flatpak i uv piszą
 # w ~/.gnupg i katalogach XDG. Test nie może czytać tokenu ani zapisywać poza swoim katalogiem.
 printf '#!/bin/sh\nexit 1\n' >"$S/bin/gh"; chmod +x "$S/bin/gh"
