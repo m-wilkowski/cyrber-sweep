@@ -8,6 +8,8 @@
 UZYCIE="$KATALOG_LOGOW/uzycie.tsv"
 UZYCIE_OD="$KATALOG_LOGOW/uzycie.od"
 DNI_NIEUZYWANIA=30
+# Listy domyślnych aplikacji typów plików: użytkownika i ze środowiska (gnome-mimeapps.list).
+LISTY_MIME=("${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" /usr/share/applications/*mimeapps.list)
 
 zapisz_uzycie() {
     [ -f "$UZYCIE_OD" ] || date +%s | do_pliku_wlasciciela "$UZYCIE_OD"
@@ -68,6 +70,11 @@ raport_aplikacji() {
         uslugi=$(rpm -ql "$pakiet" | sed -n 's#^/usr/lib/systemd/user/\(.*\.service\)$#\1#p')
         # shellcheck disable=SC2086 # lista jednostek, po jednej w słowie
         [ -n "$uslugi" ] && systemctl_uz is-active --quiet $uslugi && continue
+        # Domyślna aplikacja typu plików (odtwarzacz wideo) startuje dopiero przy otwieraniu pliku.
+        # Brak listy użytkownika jest zwykły, więc gawk pomija plik, którego nie da się otworzyć.
+        awk -v d="$ident.desktop" 'BEGINFILE { if (ERRNO != "") nextfile } /^\[/ { dom = ($0 == "[Default Applications]") }
+            dom && index(";" substr($0, index($0, "=") + 1) ";", ";" d ";") { f = 1 } END { exit !f }' \
+            "${LISTY_MIME[@]}" && continue
         ostatnio=$(awk -F'\t' -v i="$ident" '$1 == i { print $2 }' "$UZYCIE")
         if [ -z "$ostatnio" ]; then
             NIEUZYWANE_APLIKACJE+="$pakiet nigdy"$'\n'

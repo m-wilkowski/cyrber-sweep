@@ -228,4 +228,14 @@ nowy; out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { for i in 1
     echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0"; }; kontrola_selinux')
 grep -q '1× obcy → shadow_t' <<<"$out" && ! grep -q 'claude' <<<"$out" && w_pods 'SELinux' && ok "24 na ekranie nieznana odmowa" || zle "24: $out"
 
+# 25. Domyślny odtwarzacz wideo (Showtime, 08.12.2026) startuje tylko przy otwieraniu pliku, a bez niego
+#     plik wideo nic nie otworzy, więc domyślna aplikacja typu plików nie jest nieużywana. Skojarzenie
+#     dodane (Added Associations) nie wystarcza.
+nowy; printf 'io.github.inna.App\t1\n' >"$T/uzycie.tsv"; echo 1 >"$T/uzycie.od"
+printf '[Default Applications]\nvideo/mp4=org.gnome.Showtime.desktop;\n[Added Associations]\ntext/plain=io.github.x.Okno.desktop;\n' >"$T/mimeapps.list"
+out=$(uruchom 'UZYCIE=$T/uzycie.tsv; UZYCIE_OD=$T/uzycie.od; LISTY_MIME=("$T/mimeapps.list" "$T/brak.list")
+    wybrane_aplikacje() { echo "org.gnome.Showtime org.gnome.Showtime"; echo "io.github.x.Okno okno"; }
+    rpm() { :; }; raport_aplikacji; echo "LISTA=$NIEUZYWANE_APLIKACJE"')
+grep -q "LISTA=okno nigdy" <<<"$out" && ! grep -q "Showtime" <<<"$out" && ok "25 domyślna aplikacja typu plików nie jest nieużywana" || zle "25: $out"
+
 rm -rf "$S"/t.*; exit $wynik
