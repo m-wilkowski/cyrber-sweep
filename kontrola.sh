@@ -532,6 +532,15 @@ kontrola_zdrowia() {
             echo "-- $(t 'Disk space %s: %s of %s GB free (%s%% used)' "$cel" "$(gb "$wolne" 0)" "$(gb "$calosc" 0)" "$(( (calosc - wolne) * 100 / calosc ))")"
             [ $(( wolne * 100 / calosc )) -lt 10 ] && uwaga_stanu Zdrowie "$(t 'less than 10%% of space left on %s' "$cel")"
         done
+    # /tmp to tmpfs w RAM-ie z limitem i-węzłów; 10.12.2026 skończyły się i-węzły przy 5 GB wolnego miejsca.
+    local miejsce pliki
+    read -r miejsce pliki < <(df --output=pcent,ipcent /tmp 2>/dev/null | awk 'NR == 2 { gsub("%", ""); print $1, $2 }')
+    if [[ "$miejsce $pliki" =~ ^[0-9]+\ [0-9]+$ ]]; then
+        echo "-- $(t '/tmp: %s%% of space and %s%% of files used' "$miejsce" "$pliki")"
+        if [ "$miejsce" -ge 80 ] || [ "$pliki" -ge 80 ]; then
+            uwaga_stanu Zdrowie "$(t '/tmp is almost full (space %s%%, files %s%%), check: df -i /tmp' "$miejsce" "$pliki")"
+        fi
+    fi
     echo
     t=$EPOCHREALTIME
     echo "-- $(t 'Disk health:')"

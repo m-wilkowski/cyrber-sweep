@@ -997,6 +997,12 @@ msgstr "sieć"
 msgid "Failed services:"
 msgstr "Usługi z błędami:"
 
+msgid "/tmp: %s%% of space and %s%% of files used"
+msgstr "/tmp: zajęte %s%% miejsca i %s%% plików"
+
+msgid "/tmp is almost full (space %s%%, files %s%%), check: df -i /tmp"
+msgstr "/tmp prawie pełny (miejsce %s%%, pliki %s%%), sprawdź: df -i /tmp"
+
 msgid "failed"
 msgstr "z błędem"
 

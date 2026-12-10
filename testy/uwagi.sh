@@ -115,6 +115,16 @@ sprawdz "U26 błąd narzędzi: Napraw powtarza aktualizację" '^blad\tNarzędzia
 brak=$(grep -ohP 'wynik (uwaga|blad) .*" "" "\K[^"]+(?="$)' "$L"/*.sh | sort -u | while read -r p; do
     uruchom 'printf "%s\n" "${POLECENIA_NAPRAWY[@]}"' | grep -qxF -- "$p" || echo "$p"; done)
 [ -z "$brak" ] && ok "U27 polecenia napraw na liście okna" || zle "U27 poza listą POLECENIA_NAPRAWY: $brak"
+# U29. Zdrowie: /tmp ponad 80% miejsca albo i-węzłów. 10.12.2026 katalogi pytest zajęły wszystkie
+# i-węzły tmpfs /tmp przy 5 GB wolnego miejsca i zablokowały sesje Claude Code.
+tmp() {  # tmp MIEJSCE% PLIKI%: atrapa df dla /tmp, pozostałe sprawdzenia zdrowia wyłączone
+    nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
+        raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }
+        df() { case "$*" in *ipcent*) echo "Uż% IUż%"; echo " '"$1"'% '"$2"'%" ;; *) echo "Source Avail Size Mounted"; echo "/dev/x 90 100 /" ;; esac; }
+        kontrola_zdrowia')
+}
+tmp 34 100; sprawdz "U29a /tmp bez wolnych i-węzłów" '^uwaga\tZdrowie\t.*/tmp.*df -i /tmp'
+tmp 34 3; [ ! -s "$T/pods" ] && grep -q '/tmp' <<<"$out" && ok "U29b /tmp w normie bez uwagi" || zle "U29b: $out | $(cat "$T/pods" 2>/dev/null)"
 
 # U28. Zdrowie: usługa padła w tym uruchomieniu systemu i nie przeszła później, choć nie jest już
 # w stanie failed. 10.12.2026 biddesk-kopia.service padła o 07:44 przed zalogowaniem (zablokowany agent
