@@ -116,4 +116,17 @@ brak=$(grep -ohP 'wynik (uwaga|blad) .*" "" "\K[^"]+(?="$)' "$L"/*.sh | sort -u 
     uruchom 'printf "%s\n" "${POLECENIA_NAPRAWY[@]}"' | grep -qxF -- "$p" || echo "$p"; done)
 [ -z "$brak" ] && ok "U27 polecenia napraw na liście okna" || zle "U27 poza listą POLECENIA_NAPRAWY: $brak"
 
+# U28. Zdrowie: usługa padła w tym uruchomieniu systemu i nie przeszła później, choć nie jest już
+# w stanie failed. 10.12.2026 biddesk-kopia.service padła o 07:44 przed zalogowaniem (zablokowany agent
+# SSH), a sweep o 07:48 pisał „Usługi z błędami: brak”. Usługa, która później przeszła, nie daje uwagi.
+uslugi() {  # uslugi WPIS…: wyniki zadań start z dziennika w formacie json
+    nowy; local w; atrapa=""; for w in "$@"; do atrapa+="echo '$w';"; done
+    out=$(uruchom "systemctl() { :; }; systemctl_uz() { :; }; journalctl() { $atrapa }; kontrola_uslug")
+}
+uslugi '{"USER_UNIT":"biddesk-kopia.service","JOB_TYPE":"start","JOB_RESULT":"failed","__REALTIME_TIMESTAMP":"1796902476000000"}'
+sprawdz "U28a usługa padła i nie przeszła później" '^uwaga\tZdrowie\t.*biddesk-kopia\.service.*journalctl --user -u biddesk-kopia\.service'
+uslugi '{"USER_UNIT":"fluo-dziennik.service","JOB_TYPE":"start","JOB_RESULT":"failed","__REALTIME_TIMESTAMP":"1796902382000000"}' \
+       '{"USER_UNIT":"fluo-dziennik.service","JOB_TYPE":"start","JOB_RESULT":"done","__REALTIME_TIMESTAMP":"1796902682000000"}'
+[ ! -s "$T/pods" ] && grep -qF -- "$(uruchom 'echo "$ZN_BRAK"')" <<<"$out" && ok "U28b usługa przeszła później bez uwagi" || zle "U28b: $out | $(cat "$T/pods" 2>/dev/null)"
+
 rm -rf "$S"/t.*; exit $wynik
