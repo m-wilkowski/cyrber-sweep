@@ -1006,6 +1006,9 @@ msgstr "/tmp prawie pełny (miejsce %s%%, pliki %s%%), sprawdź: df -i /tmp"
 msgid "failed"
 msgstr "z błędem"
 
+msgid "failed at %s and has not succeeded since"
+msgstr "padła o %s i od tamtej pory nie przeszła"
+
 msgid "the service is gone, enough to run:"
 msgstr "usługi już nie ma, wystarczy:"
 

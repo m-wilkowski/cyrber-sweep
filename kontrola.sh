@@ -396,7 +396,25 @@ kontrola_uslug() {
     local systemowe uzytkownika
     systemowe=$(systemctl --failed --no-legend --plain 2>/dev/null)
     uzytkownika=$(systemctl_uz --failed --no-legend --plain 2>/dev/null)
-    if [ -z "$systemowe$uzytkownika" ]; then
+    # Jednostka, która padła i potem nie przeszła, często nie ma już stanu failed (10.12.2026
+    # biddesk-kopia.service padła przed zalogowaniem, a o 07:48 sweep nie widział błędu). Ostatni wynik
+    # zadania start z tego uruchomienia systemu; awarie przy wyłączaniu należą do poprzedniego.
+    local z_dziennika
+    # Pola dziennika może wpisać każdy proces, więc tylko wpisy menedżerów: PID 1 i systemd w user@UID.
+    local zadanie="MESSAGE_ID=39f53479d3a045ac8e11786248231fbf JOB_TYPE=start"
+    z_dziennika=$(journalctl -b -q --no-pager --since -24h $zadanie _PID=1 + $zadanie _UID="$UID_WLASCICIELA" _COMM=systemd \
+            _SYSTEMD_UNIT="user@$UID_WLASCICIELA.service" -o json --output-fields=UNIT,USER_UNIT,JOB_RESULT 2>/dev/null | python3 -c '
+import json, re, sys, time
+ostatni = {}
+for linia in sys.stdin:
+    a = json.loads(linia)
+    uzytkownika = "USER_UNIT" in a
+    ostatni[(a.get("USER_UNIT") or a.get("UNIT"), uzytkownika)] = (a.get("JOB_RESULT"), int(a["__REALTIME_TIMESTAMP"]) // 10**6)
+for (j, uz), (wynik, kiedy) in sorted(ostatni.items()):
+    if wynik == "failed" and re.fullmatch(r"[-A-Za-z0-9:_.@]+\.(service|socket|timer|mount|path|target|scope|slice)", j or ""):
+        print(j, time.strftime("%H:%M", time.localtime(kiedy)), "journalctl --user -u" if uz else "journalctl -u")' \
+        | grep -vFf <(awk '{print $1 " "}' <<<"$systemowe$uzytkownika" | grep -v '^ $'))
+    if [ -z "$systemowe$uzytkownika$z_dziennika" ]; then
         echo "   $ZN_BRAK"
         return 0
     fi
@@ -405,7 +423,12 @@ kontrola_uslug() {
         printf "   %s %s %s (%s)%s\n", uwaga, j, z_bledem, ($2 == "not-found" ? nie_ma " " reset " " j : dziennik " " j), (o != " " j && o != "" ? ":" o : "") }'
     local teksty=(-v uwaga="$ZN_UWAGA" -v z_bledem="$(t failed)" -v nie_ma="$(t 'the service is gone, enough to run:')")
     { awk "${teksty[@]}" -v reset="sudo systemctl reset-failed" -v dziennik="journalctl -u" "$opis" <<<"$systemowe"
-      awk "${teksty[@]}" -v reset="systemctl --user reset-failed" -v dziennik="journalctl --user -u" "$opis" <<<"$uzytkownika"; } | zglos_uwagi Zdrowie
+      awk "${teksty[@]}" -v reset="systemctl --user reset-failed" -v dziennik="journalctl --user -u" "$opis" <<<"$uzytkownika"
+      local j kiedy dziennik
+      while read -r j kiedy dziennik; do
+          [ -n "$j" ] || continue
+          echo "   $ZN_UWAGA $j $(t 'failed at %s and has not succeeded since' "$kiedy") ($dziennik $j)"
+      done <<<"$z_dziennika"; } | zglos_uwagi Zdrowie
 }
 
 # Awarie programów z 7 dni (systemd-coredump). Ten sam program kilka dni z rzędu albo seria z ostatniej doby = trwały problem.
