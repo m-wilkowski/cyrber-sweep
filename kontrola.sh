@@ -400,16 +400,18 @@ kontrola_uslug() {
     # biddesk-kopia.service padła przed zalogowaniem, a o 07:48 sweep nie widział błędu). Ostatni wynik
     # zadania start z tego uruchomienia systemu; awarie przy wyłączaniu należą do poprzedniego.
     local z_dziennika
-    z_dziennika=$(journalctl -b -q --no-pager --since -24h MESSAGE_ID=39f53479d3a045ac8e11786248231fbf JOB_TYPE=start \
-            -o json --output-fields=UNIT,USER_UNIT,JOB_RESULT 2>/dev/null | python3 -c '
-import json, sys, time
+    # Pola dziennika może wpisać każdy proces, więc tylko wpisy menedżerów: PID 1 i systemd w user@UID.
+    local zadanie="MESSAGE_ID=39f53479d3a045ac8e11786248231fbf JOB_TYPE=start"
+    z_dziennika=$(journalctl -b -q --no-pager --since -24h $zadanie _PID=1 + $zadanie _UID="$UID_WLASCICIELA" _COMM=systemd \
+            _SYSTEMD_UNIT="user@$UID_WLASCICIELA.service" -o json --output-fields=UNIT,USER_UNIT,JOB_RESULT 2>/dev/null | python3 -c '
+import json, re, sys, time
 ostatni = {}
 for linia in sys.stdin:
     a = json.loads(linia)
     uzytkownika = "USER_UNIT" in a
     ostatni[(a.get("USER_UNIT") or a.get("UNIT"), uzytkownika)] = (a.get("JOB_RESULT"), int(a["__REALTIME_TIMESTAMP"]) // 10**6)
 for (j, uz), (wynik, kiedy) in sorted(ostatni.items()):
-    if wynik == "failed" and j:
+    if wynik == "failed" and re.fullmatch(r"[-A-Za-z0-9:_.@]+\.(service|socket|timer|mount|path|target|scope|slice)", j or ""):
         print(j, time.strftime("%H:%M", time.localtime(kiedy)), "journalctl --user -u" if uz else "journalctl -u")' \
         | grep -vFf <(awk '{print $1 " "}' <<<"$systemowe$uzytkownika" | grep -v '^ $'))
     if [ -z "$systemowe$uzytkownika$z_dziennika" ]; then

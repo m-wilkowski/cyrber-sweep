@@ -128,5 +128,7 @@ sprawdz "U28a usługa padła i nie przeszła później" '^uwaga\tZdrowie\t.*bidd
 uslugi '{"USER_UNIT":"fluo-dziennik.service","JOB_TYPE":"start","JOB_RESULT":"failed","__REALTIME_TIMESTAMP":"1796902382000000"}' \
        '{"USER_UNIT":"fluo-dziennik.service","JOB_TYPE":"start","JOB_RESULT":"done","__REALTIME_TIMESTAMP":"1796902682000000"}'
 [ ! -s "$T/pods" ] && grep -qF -- "$(uruchom 'echo "$ZN_BRAK"')" <<<"$out" && ok "U28b usługa przeszła później bez uwagi" || zle "U28b: $out | $(cat "$T/pods" 2>/dev/null)"
+uslugi '{"USER_UNIT":"zla; rm -rf ~ #.service","JOB_TYPE":"start","JOB_RESULT":"failed","__REALTIME_TIMESTAMP":"1796902476000000"}'
+[ ! -s "$T/pods" ] && ok "U28c nazwa jednostki spoza wzorca odrzucona" || zle "U28c: $out | $(cat "$T/pods" 2>/dev/null)"
 
 rm -rf "$S"/t.*; exit $wynik
