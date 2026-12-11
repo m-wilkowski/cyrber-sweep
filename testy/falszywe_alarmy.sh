@@ -238,4 +238,10 @@ out=$(uruchom 'UZYCIE=$T/uzycie.tsv; UZYCIE_OD=$T/uzycie.od; LISTY_MIME=("$T/mim
     rpm() { :; }; raport_aplikacji; echo "LISTA=$NIEUZYWANE_APLIKACJE"')
 grep -q "LISTA=okno nigdy" <<<"$out" && ! grep -q "Showtime" <<<"$out" && ok "25 domyślna aplikacja typu plików nie jest nieużywana" || zle "25: $out"
 
+# 26. Rozmiar dziennika z ułamkiem („450.1M”) przy polskim locale: 11.12.2026 numfmt nie przyjął kropki
+#     dziesiętnej, a sweep pokazał „0,0 GB na dysku” i błędy „integer expected”.
+nowy; out=$(LC_ALL=pl_PL.UTF-8 uruchom 'journalctl() { case "$*" in *--disk-usage*) echo "Archived and active journals take up 450.1M in the file system.";; esac; }
+    kontrola_dziennika')
+grep -q "450 MB" <<<"$out" && ! grep -qiE "numfmt|integer|expected" <<<"$out" && ok "26 rozmiar dziennika z ułamkiem" || zle "26: $out"
+
 rm -rf "$S"/t.*; exit $wynik

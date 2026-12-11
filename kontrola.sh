@@ -488,7 +488,7 @@ kontrola_dziennika() {
     local pierwszy dni glosny
     pierwszy=$(journalctl --no-pager -q -o short-unix 2>/dev/null | head -1 | cut -d. -f1)
     dni=$(( ($(date +%s) - ${pierwszy:-$(date +%s)}) / 86400 ))
-    echo "   $(tn "$dni" '%s on disk, history from %d day' '%s on disk, history from %d days' "$(czytelnie "$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]' | head -1 | numfmt --from=iec)")" "$dni")"
+    echo "   $(tn "$dni" '%s on disk, history from %d day' '%s on disk, history from %d days' "$(czytelnie "$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]' | head -1 | LC_ALL=C numfmt --from=iec)")" "$dni")"
     if [ "$dni" -lt 7 ]; then
         glosny=$(journalctl --since -1h --no-pager -q -o short 2>/dev/null |
             awk -v linii="$(t '%%s (%%d%%%% of the lines from the last hour)')" '{ sub(/\[.*|:$/, "", $5); n[$5]++; t++ } END { for (k in n) if (n[k] > m) { m = n[k]; w = k }
