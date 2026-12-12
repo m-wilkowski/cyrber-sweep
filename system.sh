@@ -319,7 +319,7 @@ aktualizuj_system() {
 raport_dnf() {
     [ "${OFFLINE:-0}" -eq 1 ] && return 0
     local lista kod
-    lista=$(dnf -q -C check-upgrade "${DNF_OPCJE[@]}"); kod=$?
+    lista=$(dnf -q -C check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
     if [ "$kod" -eq 100 ]; then
         RECZNE=$((RECZNE + 1))
         lista=$(awk 'NF >= 3 {sub(/\.[^.]*$/, "", $1); print $1}' <<<"$lista" | sort -u)
