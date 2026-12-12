@@ -141,4 +141,14 @@ uslugi '{"USER_UNIT":"fluo-dziennik.service","JOB_TYPE":"start","JOB_RESULT":"fa
 uslugi '{"USER_UNIT":"zla; rm -rf ~ #.service","JOB_TYPE":"start","JOB_RESULT":"failed","__REALTIME_TIMESTAMP":"1796902476000000"}'
 [ ! -s "$T/pods" ] && ok "U28c nazwa jednostki spoza wzorca odrzucona" || zle "U28c: $out | $(cat "$T/pods" 2>/dev/null)"
 
+# U30. Do ręcznej: dnf zostawił aktualizacje. 12.12.2026 logitune z prywatnym API Qt 6.11 zablokował
+#      Qt 6.12, dnf napisał tylko „Skipping packages with conflicts”, a sweep pokazał „nic do zrobienia”.
+reczne='raport_fedory() { echo "Fedora: 45 to najnowsze wydanie."; }; raport_pythona() { :; }; raport_rustup() { :; }; powiadom_go() { :; }; CZASY=()'
+wstrzymane='dnf() { printf "%s\n" "qt6-qtbase.x86_64  6.12.1-1.fc45  updates" "qt6-qtdeclarative.x86_64  6.12.1-1.fc45  updates"; return 100; }'
+nowy; out=$(uruchom "$reczne; OFFLINE=0; $wstrzymane; raport_recznych")
+sprawdz "U30a dnf zostawił aktualizacje" '^uwaga\tDo ręcznej\t'
+grep -q 'qt6-qtbase' <<<"$out" && ok "U30b nazwy wstrzymanych pakietów w kroku 4" || zle "U30b: $out"
+nowy; out=$(uruchom "$reczne; OFFLINE=1; $wstrzymane; raport_recznych")
+[ ! -s "$T/pods" ] && ok "U30c tryb --offline bez uwagi" || zle "U30c: $out | $(cat "$T/pods" 2>/dev/null)"
+
 rm -rf "$S"/t.*; exit $wynik

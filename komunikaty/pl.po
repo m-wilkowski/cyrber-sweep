@@ -322,6 +322,18 @@ msgstr "Programy przenieś do uv tool install, biblioteki: python3 -m pip instal
 msgid "extra toolchains (%s); remove unneeded ones: rustup toolchain uninstall NAME"
 msgstr "dodatkowe toolchainy (%s); usuń zbędne: rustup toolchain uninstall NAZWA"
 
+msgid "upgrades left after step 1: %s"
+msgstr "zostały aktualizacje po kroku 1: %s"
+
+msgid "conflict details: dnf upgrade --best --assumeno"
+msgstr "szczegóły konfliktu: dnf upgrade --best --assumeno"
+
+msgid "upgrade check failed."
+msgstr "nie udało się sprawdzić aktualizacji."
+
+msgid "all packages upgraded."
+msgstr "wszystkie pakiety zaktualizowane."
+
 msgid "release check failed."
 msgstr "nie udało się sprawdzić wydań."
 

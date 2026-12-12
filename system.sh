@@ -313,6 +313,25 @@ aktualizuj_system() {
     wynik ok System "$SYSTEM_OPIS"
 }
 
+# Pakiety, które dnf zostawił po kroku 1. Konflikt zależności dnf zgłasza jednym wierszem
+# „Skipping packages with conflicts” i kończy z kodem 0 (12.12.2026 logitune z prywatnym API Qt 6.11
+# wstrzymał cały stos Qt 6.12). Przy --offline aktualizacje czekają na restart, więc to nie uwaga.
+raport_dnf() {
+    [ "${OFFLINE:-0}" -eq 1 ] && return 0
+    local lista kod
+    lista=$(dnf -q -C check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
+    if [ "$kod" -eq 100 ]; then
+        RECZNE=$((RECZNE + 1))
+        lista=$(awk 'NF >= 3 {sub(/\.[^.]*$/, "", $1); print $1}' <<<"$lista" | sort -u)
+        echo "$ZN_UWAGA dnf: $(t 'upgrades left after step 1: %s' "$(head -5 <<<"$lista" | paste -sd' ')$([ "$(grep -c . <<<"$lista")" -gt 5 ] && echo …)")"
+        echo "   $(t 'conflict details: dnf upgrade --best --assumeno')"
+    elif [ "$kod" -ne 0 ]; then
+        echo "dnf: $(t 'upgrade check failed.')"
+    else
+        echo "dnf: $(t 'all packages upgraded.')"
+    fi
+}
+
 # Aktualizacje, których skrypt nie robi sam: nowe wydanie Fedory, Python, Rust, Go spod /usr/local
 # i wtyczki bez wtyczka_aktualizuj. Wtyczki z aktualizacją instaluje krok 1, tu tylko potwierdzenie.
 raport_recznych() {
@@ -323,6 +342,7 @@ raport_recznych() {
     plik=$(mktemp -t sweep-reczne.XXXXXX)
     exec 3>&1 >"$plik"
     t=$EPOCHREALTIME; raport_fedory; odmierz Fedora "$t"
+    t=$EPOCHREALTIME; raport_dnf; odmierz dnf "$t"
     raport_pythona
     raport_rustup
     wtyczki powiadom_wtyczke
