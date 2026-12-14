@@ -75,9 +75,10 @@ uruchom 'MODULY=$T/m; notify-send() { :; }; export -f notify-send; wynik uwaga S
 [ ! -e "$T/klik" ] && ok "G11e zamknięty dymek nic nie otwiera" || zle "G11e: $(cat "$T/klik")"
 # G11f. Dymek czeka na kliknięcie we własnej jednostce systemd, bo zamknięcie okna terminala zabija
 # wszystkie procesy jego jednostki (08.12.2026: kliknięcie po zamknięciu okna nic nie otworzyło).
+# Jako usługa użytkownika, nie zakres: zakres z usługi timera ginął razem z nią (14.12.2026).
 rm -f "$S/systemd-run.log"; nowy
 uruchom 'notify-send() { :; }; export -f notify-send; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
-grep -q -- '--user --scope' "$S/systemd-run.log" 2>/dev/null && ok "G11f dymek czeka poza jednostką terminala" || zle "G11f: $(cat "$S/systemd-run.log" 2>&1)"
+grep -q -- '--user' "$S/systemd-run.log" 2>/dev/null && ! grep -q -- '--scope' "$S/systemd-run.log" && ok "G11f dymek czeka poza jednostką terminala" || zle "G11f: $(cat "$S/systemd-run.log" 2>&1)"
 
 # G12. sweep --report pokazuje ostatni log od podsumowania, bez nowego przebiegu i bez nowego logu.
 nowy; mkdir -p "$T/stan/cyrber-sweep"; printf 'stary\n━━ Podsumowanie\nSTARY\n' >"$T/stan/cyrber-sweep/2026-12-06_080000.log"
