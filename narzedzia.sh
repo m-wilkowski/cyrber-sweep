@@ -79,6 +79,7 @@ cicho() {
     local narzedzie=$1
     shift
     command -v "$narzedzie" >/dev/null || return 0
+    [ "${PLAN:-0}" -eq 1 ] && { NIE_W_PLANIE+=("$*"); return 0; }
     echo "-- $*" >>"$LOG"
     "$@" </dev/null >>"$LOG" 2>&1 || blad "$(t '%s (details in the log)' "$*")"
 }

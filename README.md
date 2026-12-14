@@ -48,7 +48,7 @@ sweep
 | `-y`, `--tak`, `--yes` | dnf i fwupdmgr nie pytają o potwierdzenie |
 | `--wszystko`, `--all` | aktualizuje narzędzia także wtedy, gdy były sprawdzane w ciągu doby |
 | `--offline` | pakiety dnf instaluje restart (`sudo dnf offline reboot`), a nie działająca sesja |
-| `--plan`, `--dry-run` | co zaktualizowałyby kroki 1 i 2: pakiety dnf (tabela z `dnf upgrade --assumeno`), flatpaki, wtyczki, firmware i narzędzia (uv, Rust, npm, cargo, pip, binarki z GitHuba), bez zmian w systemie |
+| `--plan`, `--dry-run` | co zaktualizowałyby kroki 1 i 2: pakiety dnf (tabela z `dnf upgrade --assumeno`), flatpaki, wtyczki, firmware i narzędzia (uv, Rust, npm, cargo, pip, binarki z GitHuba) oraz co i ile miejsca zwolniłoby sprzątanie (pakiety z `dnf autoremove --assumeno`, pliki, kwarantanna), bez zmian w systemie |
 | `--stan`, `--status` | tylko kroki 4-6, bez zmian w systemie |
 | `--siec`, `--network` | tylko diagnostyka sieci, bez sudo |
 | `--bez-predkosci`, `--no-speed` | bez testu prędkości (ok. 70 MB ruchu) |
