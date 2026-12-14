@@ -92,6 +92,18 @@ bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { [[ \$* == *'-p 1 '* ]] &&
 out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
 grep -qE "^w_toku\|!7 (scalony|merged) \((stan z|state from) $(date +%d.%m)\)$" <<<"$out" && ok "4j worktree: stan MR z poprzedniego przebiegu bez usuwania" || zle "4j worktree: $out"
 
+# 4l. PR starszy niż 500 ostatnich: lista repo go nie ma, więc sweep pyta o samą gałąź
+#     (14.12.2026 ~/cyrber-wt-4750 „bez PR”, a draft #4793 był otwarty; lista zaczynała się od #4953).
+nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+git -C "$T/repo" remote add origin https://github.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b stara "$T/wt" 2>/dev/null
+out=$(bash -c "$zaladuj; gh() { case \"\$*\" in *'--head stara'*) printf 'open\tstara\tx\t#4793\n' ;; *) printf 'open\tinna\tx\t#5000\n' ;; esac; }
+    stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+[ "$out" = "w_toku|#4793 open" ] && ok "4l worktree: stary PR znaleziony po gałęzi" || zle "4l worktree: $out"
+git -C "$T/repo" remote set-url origin https://gitlab.example.com/grupa/repo.git
+out=$(bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { case \"\$*\" in *'--source-branch stara'*) echo '[{\"state\":\"opened\",\"source_branch\":\"stara\",\"sha\":\"x\",\"iid\":12}]' ;; *'-p 1 '*) echo '[{\"state\":\"merged\",\"source_branch\":\"inna\",\"sha\":\"0\",\"iid\":1}]' ;; *) echo '[]' ;; esac; }
+    stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+[ "$out" = "w_toku|!12 open" ] && ok "4l2 worktree: stary MR znaleziony po gałęzi" || zle "4l2 worktree: $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"
