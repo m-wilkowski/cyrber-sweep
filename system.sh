@@ -236,14 +236,23 @@ aktualizuj_flatpaki() {
 }
 
 aktualizuj_firmware() {
-    local start=$EPOCHREALTIME kod_fwupd=0
+    local start=$EPOCHREALTIME kod_fwupd=0 aktualizacje nazwa obecna nowa
     command -v fwupdmgr >/dev/null || return 0
     # Bez --force fwupd odświeża metadane tylko wtedy, gdy są starsze niż doba.
     if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- fwupdmgr get-updates"; else pokaz "-- fwupdmgr update"; fi
     fwupdmgr refresh >/dev/null 2>&1
     # Kod 2 = brak aktualizacji. Wcześniej `|| true` połykało także prawdziwe błędy.
     if [ "${PLAN:-0}" -eq 1 ]; then
-        fwupdmgr get-updates --no-unreported-check </dev/null || kod_fwupd=$?
+        # Tekstowy wynik wymienia wszystkie urządzenia; z JSON-a plan bierze tylko te z aktualizacją.
+        aktualizacje=$(fwupdmgr get-updates --json --no-unreported-check </dev/null) || kod_fwupd=$?
+        if [ "$kod_fwupd" -eq 0 ]; then
+            while IFS=$'\t' read -r nazwa obecna nowa; do
+                pozycja "↑" "$nazwa" "$obecna → $nowa"
+            done < <(python3 -c 'import json, sys
+for d in json.load(sys.stdin).get("Devices", []):
+    print(d["Name"], d.get("Version", "?"), d["Releases"][0]["Version"], sep="\t")' <<<"$aktualizacje")
+            grep -q '"Releases"' <<<"$aktualizacje" || echo "   $(t 'No updates.')"
+        fi
     else
         fwupdmgr update --no-reboot-check "${TAK[@]}" || kod_fwupd=$?
     fi

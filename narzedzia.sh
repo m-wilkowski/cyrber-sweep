@@ -392,9 +392,9 @@ aktualizuj_narzedzia() {
     fi
 }
 
-# Krok 2 w całości: pomija narzędzia sprawdzone w ciągu doby.
+# Krok 2 w całości: pomija narzędzia sprawdzone w ciągu doby, poza planem, który niczego nie instaluje.
 krok_narzedzi() {
-    if narzedzia_swieze; then
+    if [ "${PLAN:-0}" -eq 0 ] && narzedzia_swieze; then
         local kiedy
         kiedy=$(date -r "$ZNACZNIK_NARZEDZI" "+$(t '%%F, %%H:%%M')")
         pokaz "-- $(t 'skipped: checked %s (right away: sweep --all)' "$kiedy")"

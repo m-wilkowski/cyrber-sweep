@@ -16,7 +16,9 @@ atrapa dnf 'case "$*" in
     *check-upgrade*) printf "kernel.x86_64 7.3.9 updates\nglibc.x86_64 2.43-2 updates\n"; exit 100 ;;
 esac'
 atrapa flatpak '[ "$1" = remote-ls ] && echo org.example.App; exit 0'
-atrapa fwupdmgr '[ "$1" = get-updates ] && { echo "Laptop BIOS: 1.0 → 2.0"; exit 0; }'
+atrapa fwupdmgr '[ "$1" = get-updates ] && { case "$*" in
+    *--json*) echo "{\"Devices\": [{\"Name\": \"Laptop BIOS\", \"Version\": \"1.0\", \"Releases\": [{\"Version\": \"2.0\"}]}]}" ;;
+    *) printf "Devices with no available firmware updates:\n • Integrated Camera\nLaptop BIOS: 1.0 → 2.0\n" ;; esac; exit 0; }'
 atrapa snapper ''
 # GitHub podaje nowszy gitleaks; inne adresy (metalink Fedory) nie odpowiadają.
 atrapa curl 'case "$*" in *gitleaks/gitleaks/releases/latest*)
@@ -54,7 +56,8 @@ touch -d '200 days ago' "$S/dom/.cache/stare" "$XDG_CACHE_HOME/pip" "$S/dom/.npm
     "$S/dom/.zapomniany-program/dane" "$S/dom/.zapomniany-program" "$S/dom/.config/prog/ustawienia.bak"
 cache() { find "$S/dom" "$XDG_CACHE_HOME" -path "$S/dom/.local/state" -prune -o -printf '%p %s %T@ %l\n' | sort; }
 przed=$(cache)
-mkdir -p "$XDG_STATE_HOME/cyrber-sweep"; printf 'Restart\tnowe jądro\tsystemctl reboot\n' >"$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv"
+mkdir -p "$XDG_STATE_HOME/cyrber-sweep"; touch -d '2 hours ago' "$XDG_STATE_HOME/cyrber-sweep/narzedzia.ostatnio"
+znacznik=$(stat -c %Y "$XDG_STATE_HOME/cyrber-sweep/narzedzia.ostatnio"); printf 'Restart\tnowe jądro\tsystemctl reboot\n' >"$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv"
 
 for opcja in --plan --dry-run; do
     : >"$W"
@@ -65,13 +68,14 @@ for opcja in --plan --dry-run; do
     zmiany=$(printf '%s\n' "$zmiany" "$(grep -E '^journalctl .*vacuum|^rpmkeys --delete|^docker (volume rm|builder prune)|^cargo-cache ' "$W")" | grep .)
     grep -q -- '--assumeno' "$W" && [ -z "$zmiany" ] && [ ! -e "$S/wtyczka-zaktualizowala" ] && [ ! -e "$S/wtyczka-narzedzia" ] &&
         [ ! -e "$S/wtyczka-sprzatanie" ] &&
-        [ "$(cache)" = "$przed" ] && [ ! -e "$XDG_STATE_HOME/cyrber-sweep/narzedzia.ostatnio" ] &&
+        [ "$(cache)" = "$przed" ] && [ "$(stat -c %Y "$XDG_STATE_HOME/cyrber-sweep/narzedzia.ostatnio")" = "$znacznik" ] &&
         ok "P1 $opcja bez zmian w systemie" || zle "P1 $opcja: $zmiany $(ls "$S"/wtyczka-* 2>/dev/null)"
-    # P2. Plan pokazuje pakiety dnf, flatpaki, firmware i wtyczkę z nowszą wersją.
+    # P2. Plan pokazuje pakiety dnf, flatpaki, firmware i wtyczkę z nowszą wersją; z fwupd tylko
+    #     urządzenia z aktualizacją, bez listy pozostałych.
     grep -q 'dnf .*upgrade .*--assumeno' "$W" && grep -q 'kernel x86_64 7.3.9' <<<"$out" && grep -q 'org.example.App' <<<"$out" &&
-        grep -q 'Laptop BIOS: 1.0 → 2.0' <<<"$out" && grep -q 'prog.*1.0 → 2.0' <<<"$out" && grep -q '2 pakiety' <<<"$out" &&
+        grep -q '↑ Laptop BIOS *1.0 → 2.0' <<<"$out" && ! grep -q 'Integrated Camera' <<<"$out" && grep -q 'prog.*1.0 → 2.0' <<<"$out" && grep -q '2 pakiety' <<<"$out" &&
         ok "P2 $opcja plan kroku 1" || zle "P2 $opcja: $out"
-    # P5. Plan kroku 2: nowsze wersje uv, narzędzi uv tool, Rusta, pakietów npm i binarek z GitHuba,
+    # P5. Plan kroku 2 (także zaraz po sprawdzeniu narzędzi przez pełny przebieg): nowsze wersje uv, narzędzi uv tool, Rusta, pakietów npm i binarek z GitHuba,
     #     a narzędzia bez próby na sucho (uv python, wtyczka) jako niesprawdzone.
     grep -q 'uv .*0.1.0 → 0.2.0' <<<"$out" && grep -q 'ruff .*0.1.0 → 0.2.0' <<<"$out" && grep -q 'rust .*1.99.0 → 1.100.0' <<<"$out" &&
         grep -q 'npm .*eslint@9.0.0' <<<"$out" && grep -q 'gitleaks .*8.0.0 → 8.1.0' <<<"$out" &&
@@ -80,7 +84,7 @@ for opcja in --plan --dry-run; do
     # P6. Plan kroku 3: dnf autoremove na sucho, lista tego, co zniknęłoby albo poszło do kwarantanny,
     #     rozmiar do zwolnienia i to, czego nie da się sprawdzić na sucho.
     krok3=$(sed -n '/━━ Sprzątanie/,/━━ Podsumowanie/p' <<<"$out")
-    grep -q 'dnf autoremove .*--assumeno' "$W" && grep -q '✕ npx stary' <<<"$krok3" && grep -q 'cache pip.*1 plik nieużywany ' <<<"$krok3" &&
+    grep -q 'dnf autoremove .*--assumeno' "$W" && grep -q '✕ npx stary' <<<"$krok3" && grep -A3 -- '-- cache npx i pip' <<<"$krok3" | grep -qE 'cache pip +[0-9]+ kB · 1 plik nieużywany ' &&
         grep -q '↷ ~/.zapomniany-program' <<<"$krok3" && grep -q '↷ ~/.config/prog/ustawienia.bak' <<<"$krok3" &&
         grep -q '↷ ~/.cache/stare' <<<"$krok3" && grep -q '✕ ~/.local/bin/martwy' <<<"$krok3" && grep -q 'kopie sweep.*2 najstarsze' <<<"$krok3" &&
         grep -q 'poza planem: .*flatpak uninstall --unused.*prog' <<<"$krok3" && ! grep -q 'Jeszcze poza planem' <<<"$krok3" &&
@@ -99,6 +103,11 @@ for opcja in --plan --dry-run; do
     grep -q '━━ System' <<<"$out" && ! grep -q '━━ Kontrola' <<<"$out" && grep -q '· plan$' <<<"$out" && grep -q 'nowe jądro' "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv" &&
         ok "P3 $opcja bez kroków 4-6 i bez nowych spraw" || zle "P3 $opcja: $(cat "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv") $out"
 done
+# P8. Plan nie zostawia pustych nagłówków: bez kopii sweep sekcja starych wersji nie ma nic do pokazania.
+rm -r "$S/dom/.local/share/cyrber-sweep/kopie"
+krok3=$(HOME="$S/dom" bash "$L/sweep" --plan 2>&1 </dev/null | sed -n '/━━ Sprzątanie/,/━━ Podsumowanie/p')
+puste=$(awk '/^-- / && !/^-- poza planem/ { if (n) print n; n = $0; next } { if (n && /⏱/) print n; n = "" }' <<<"$krok3")
+[ -z "$puste" ] && grep -q -- '-- higiena' <<<"$krok3" && ok "P8 bez pustych nagłówków" || zle "P8: $puste"
 # P4. Pomoc opisuje opcję.
 grep -q -- '--plan' <<<"$(bash "$L/sweep" --help)" && ok "P4 pomoc o --plan" || zle "P4"
 exit $wynik

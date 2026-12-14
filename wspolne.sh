@@ -101,6 +101,7 @@ POZYCJA_SZER=30
 ZMIANY=()
 pozycja() {
     local znak=$1 nazwa=$2 opis=$3 kolor=""
+    [ -n "${NAGLOWEK:-}" ] && pokaz "$NAGLOWEK"
     [ "$znak" = "↑" ] && ZMIANY+=("$nazwa")
     local kolor_nazwy=""
     [ "$znak" = "✓" ] && kolor_nazwy=$SZARY
@@ -115,7 +116,10 @@ pozycja() {
     [ -n "${W_DO_LOGU:-}" ] || printf '   %s %s  %s\n' "$znak" "$nazwa" "$opis" >>"$LOG"
 }
 # pokaz: tylko na ekran. zapisz: na ekran i do logu, żeby po przebiegu było widać, co ruszyło.
-pokaz() { echo "$*" | koloruj; }
+# naglowek TEKST: nagłówek sekcji, który pokazuje dopiero pierwsza pozycja, więc sekcja bez pozycji
+# znika; każdy następny wiersz z pokaz go porzuca.
+naglowek() { NAGLOWEK=$1; }
+pokaz() { NAGLOWEK=; echo "$*" | koloruj; }
 
 # do_logu POLECENIE...: wyjście na ekran (z kolorami) i do logu (czyste). Polecenie działa
 # w bieżącej powłoce, więc zmienne ustawione w krokach 5 i 6 widzi podsumowanie. Jeden awk pisze

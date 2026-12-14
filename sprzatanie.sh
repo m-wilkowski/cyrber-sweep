@@ -391,23 +391,24 @@ sprzatanie() {
     fi
     if [ "$dziennik" -ge 1048576 ]; then pozycja "✕" "$(t 'system journal')" "$(t '%s older than 2 weeks' "$(czytelnie "$dziennik")")"; else pozycja "✓" "$(t 'system journal')" "$(t 'nothing older than 2 weeks')"; fi
     read -r ile bajty < <(PRZEZ_SUDO=sudo usun_pliki /var/lib/systemd/coredump -mtime +14); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
-    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'crash dumps')" "$(tn "$ile" '%d file older than 2 weeks' '%d files older than 2 weeks' "$ile")"
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'crash dumps')" "$(czytelnie "$bajty") · $(tn "$ile" '%d file older than 2 weeks' '%d files older than 2 weeks' "$ile")"
     # Miniatury nieoglądane od miesiąca; świeże zostają, żeby Nautilus nie generował ich od nowa.
     read -r ile bajty < <(usun_pliki "$HOME/.cache/thumbnails" -atime +30); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
-    [ "$ile" -gt 0 ] && pozycja "✕" "$(t thumbnails)" "$(tn "$ile" '%d file not viewed for 30 days' '%d files not viewed for 30 days' "$ile")"
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t thumbnails)" "$(czytelnie "$bajty") · $(tn "$ile" '%d file not viewed for 30 days' '%d files not viewed for 30 days' "$ile")"
     odmierz "$(t journal)" "$t"; t=$EPOCHREALTIME
     cicho uv uv cache prune
     cicho npm npm cache verify
     # Rejestr cargo trzymał 1 GB rozpakowanych źródeł (20.10.2026); autoclean zostawia archiwa,
     # więc kolejna kompilacja nie pobiera ich od nowa.
     cicho cargo-cache cargo-cache --autoclean
-    pokaz "-- npx: $(t 'entries older than 30 days')"
+    naglowek "-- $(t 'npx and pip cache unused for 30 days')"
     czysc_npx
     # pip nie ma przycinania po wieku; wheel nieużyty od miesiąca pobierze się w razie potrzeby.
     read -r ile bajty < <(usun_pliki "$HOME/.cache/pip" -atime +30); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
-    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'pip cache')" "$(tn "$ile" '%d file unused for 30 days' '%d files unused for 30 days' "$ile")"
+    [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'pip cache')" "$(czytelnie "$bajty") · $(tn "$ile" '%d file unused for 30 days' '%d files unused for 30 days' "$ile")"
     odmierz "$(t caches)" "$t"; t=$EPOCHREALTIME
-    pokaz "-- $(t 'old program versions')"
+    # Pełny przebieg pokazuje nagłówek od razu, bo wtyczki piszą pod nim własne wiersze.
+    if [ "${PLAN:-0}" -eq 1 ]; then naglowek "-- $(t 'old program versions')"; else pokaz "-- $(t 'old program versions')"; fi
     if [ "${PLAN:-0}" -eq 1 ]; then
         wtyczki eval 'declare -F wtyczka_sprzatanie >/dev/null && NIE_W_PLANIE+=("$NAZWA")'
     else
