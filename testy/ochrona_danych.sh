@@ -91,6 +91,13 @@ glowa=$(git -C "$T/wt" rev-parse HEAD)
 bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { [[ \$* == *'-p 1 '* ]] && echo '[{\"state\":\"merged\",\"source_branch\":\"zadanie\",\"sha\":\"$glowa\",\"iid\":7}]' || echo '[]'; }; stan_worktree '$T/wt'" >/dev/null
 out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
 grep -qE "^w_toku\|!7 (scalony|merged) \((stan z|state from) $(date +%d.%m)\)$" <<<"$out" && ok "4j worktree: stan MR z poprzedniego przebiegu bez usuwania" || zle "4j worktree: $out"
+# 4k. Wiersz kroku 5 dla milczącego serwera mówi, że log ma stan z ostatniego połączenia, gdy każdy
+#     worktree go ma (14.12.2026 wiersz dalej mówił „stan MR nieznany”).
+out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; lista_worktree() { echo '$T/wt'; }; raport_worktree" 2>&1)
+grep -qE 'gitlab.example.com: .*(z ostatniego połączenia|from the last connection)' <<<"$out" && ok "4k worktree: wiersz serwera ze stanem z ostatniego połączenia" || zle "4k worktree: $out"
+rm -rf "$T/stan-pr"
+out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; lista_worktree() { echo '$T/wt'; }; raport_worktree" 2>&1)
+grep -qE 'gitlab.example.com: .*(stan MR nieznany|MR state unknown)' <<<"$out" && ok "4k2 worktree: bez zapisanej listy stan nieznany" || zle "4k2 worktree: $out"
 
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
