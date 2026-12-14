@@ -51,6 +51,7 @@ sweep
 | `--status`, `--stan` | steps 4-6 only, no changes to the system |
 | `--network`, `--siec` | network diagnostics only, no sudo |
 | `--no-speed`, `--bez-predkosci` | skips the speed test (about 70 MB of traffic) |
+| `--skip=STEPS`, `--pomin=` | skips steps 1-3 named after a comma: `system`, `tools`, `cleanup` |
 | `--quarantine`, `--kwarantanna` | lists what hygiene put aside and when it will be deleted |
 | `--restore`, `--przywroc ~/PATH` | restores an item from quarantine |
 | `--config` | prints the configuration values the run will use |

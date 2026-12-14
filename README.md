@@ -51,6 +51,7 @@ sweep
 | `--stan`, `--status` | tylko kroki 4-6, bez zmian w systemie |
 | `--siec`, `--network` | tylko diagnostyka sieci, bez sudo |
 | `--bez-predkosci`, `--no-speed` | bez testu prędkości (ok. 70 MB ruchu) |
+| `--pomin=KROKI`, `--skip=` | pomija kroki 1-3 podane po przecinku: `system`, `narzedzia`, `sprzatanie` |
 | `--kwarantanna`, `--quarantine` | lista tego, co higiena odłożyła, z datą usunięcia |
 | `--przywroc`, `--restore ~/ŚCIEŻKA` | przywraca pozycję z kwarantanny na miejsce |
 | `--config` | wypisuje wartości konfiguracji, których użyje przebieg |

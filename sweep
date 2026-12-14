@@ -40,7 +40,7 @@ fi
 . "$MODULY/wspolne.sh"
 
 pomoc() {
-    t 'Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed]
+    t 'Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed] [--skip=STEPS]
        sweep --quarantine | --restore ~/PATH | --config | --report
   -y, --yes         dnf and fwupdmgr do not ask for confirmation
   --all             updates tools even when they were checked within the last day
@@ -48,6 +48,7 @@ pomoc() {
   --status          only steps 4-6 (checks, unused, suggestions), no changes to the system
   --network         only network diagnostics, without sudo
   --no-speed        no speed test (about 70 MB of traffic)
+  --skip=STEPS      skips steps 1-3 named after a comma: system, tools, cleanup
   --quarantine      what hygiene set aside (leftovers of programs, old copies) and when it goes away
   --restore PATH    puts an item from quarantine back in place
   --config          values used from ~/.config/cyrber-sweep/config or the defaults
@@ -81,6 +82,8 @@ for arg in "$@"; do
         --bez-predkosci|--no-speed)  BEZ_PREDKOSCI=1 ;;
         --config)                    TYLKO_KONFIGURACJA=1 ;;
         --raport|--report)           TYLKO_RAPORT=1 ;;
+        --pomin=*|--skip=*)          dodaj_pominiete "${arg#*=}" ||
+                                         { echo "$(t 'Unknown step: %s (steps: system, tools, cleanup)' "${arg#*=}")" >&2; exit 2; } ;;
         --kwarantanna|--quarantine)  TRYB_KWARANTANNY=lista ;;
         --przywroc|--restore)        TRYB_KWARANTANNY=przywroc ;;
         -h|--help)                   pomoc; exit 0 ;;
@@ -196,11 +199,13 @@ fi
 
 if [ "$TYLKO_STAN" -eq 0 ]; then
     krok "1/6 $(t System)" "$(t 'dnf packages, flatpak apps, programs outside the repositories, firmware')"
-    aktualizuj_system
+    if pominiety system; then echo "   $(t 'Skipped (--skip).')"; wynik info System "$(t 'skipped (--skip)')"; else aktualizuj_system; fi
     krok "2/6 $(t Tools)" "$(t 'tools from plugins, uv, npm, cargo, pip, binaries from GitHub')"
-    krok_narzedzi
+    if pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
     krok "3/6 $(t Cleanup)" "$(t 'unneeded packages, journal, cache, old versions and leftovers (hygiene)')"
-    [ "$BATERIA_STOP" -eq 1 ] && echo "   $(t 'Skipped: battery below %s%% without a charger.' "$BATERIA_MIN")" || sprzatanie
+    if pominiety sprzatanie; then echo "   $(t 'Skipped (--skip).')"; wynik info Sprzątanie "$(t 'skipped (--skip)')"
+    elif [ "$BATERIA_STOP" -eq 1 ]; then echo "   $(t 'Skipped: battery below %s%% without a charger.' "$BATERIA_MIN")"
+    else sprzatanie; fi
 fi
 
 krok "4/6 $(t Checks)" "$(t 'security, health, dependencies, network, manual updates')"

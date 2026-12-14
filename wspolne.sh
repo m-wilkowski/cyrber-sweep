@@ -348,3 +348,19 @@ tn() {
     printf -- "$f" "$@"
 }
 ustaw_jezyk
+
+# --pomin=LISTA (--skip=): kroki 1-3 do pominięcia, nazwy po polsku albo po angielsku, jak opcje.
+POMIN=()
+# dodaj_pominiete LISTA: nazwy po przecinku; nieznana nazwa kończy się kodem 2.
+dodaj_pominiete() {
+    local k
+    for k in ${1//,/ }; do
+        case $k in
+            system) POMIN+=(system) ;;
+            narzedzia|tools) POMIN+=(narzedzia) ;;
+            sprzatanie|cleanup) POMIN+=(sprzatanie) ;;
+            *) return 2 ;;
+        esac
+    done
+}
+pominiety() { [[ " ${POMIN[*]} " == *" $1 "* ]]; }
