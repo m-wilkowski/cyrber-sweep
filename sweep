@@ -40,11 +40,12 @@ fi
 . "$MODULY/wspolne.sh"
 
 pomoc() {
-    t 'Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed] [--skip=STEPS]
+    t 'Usage: sweep [-y|--yes] [--all] [--offline] [--plan] [--status] [--network] [--no-speed] [--skip=STEPS]
        sweep --timer | --quarantine | --restore ~/PATH | --config | --report
   -y, --yes         dnf and fwupdmgr do not ask for confirmation
   --all             updates tools even when they were checked within the last day
   --offline         dnf packages are installed on reboot (sudo dnf offline reboot), not in the live session
+  --plan            what step 1 would update (dnf, flatpak, plugins, firmware), without changes
   --status          only steps 4-6 (checks, unused, suggestions), no changes to the system
   --network         only network diagnostics, without sudo
   --no-speed        no speed test (about 70 MB of traffic)
@@ -74,6 +75,7 @@ TYLKO_KONFIGURACJA=0
 TYLKO_RAPORT=0
 BEZ_PREDKOSCI=0
 Z_TIMERA=0
+PLAN=0
 # Polskie opcje i ich angielskie odpowiedniki działają w obu językach.
 for arg in "$@"; do
     case $arg in
@@ -81,6 +83,7 @@ for arg in "$@"; do
         --wszystko|--all)            WSZYSTKO=1 ;;
         --offline)                   OFFLINE=1 ;;
         --stan|--status)             TYLKO_STAN=1 ;;
+        --plan|--dry-run)            PLAN=1 ;;
         --siec|--network)            TYLKO_SIEC=1 ;;
         --bez-predkosci|--no-speed)  BEZ_PREDKOSCI=1 ;;
         --timer)                     Z_TIMERA=1 TYLKO_STAN=1 BEZ_PREDKOSCI=1 ;;
@@ -201,7 +204,9 @@ trap zakoncz EXIT
 trap 'exit 130' INT TERM HUP
 
 echo "sweep $(date '+%F %T'), $(t 'arguments: %s' "${*:-$(t none)}")" >>"$LOG"
-if [ "$TYLKO_STAN" -eq 1 ]; then
+if [ "$PLAN" -eq 1 ]; then
+    baner "$(t 'plan')" "$(t 'what step 1 would update, no changes to the system')"
+elif [ "$TYLKO_STAN" -eq 1 ]; then
     baner "$(t 'status only')" "$(t 'checks %s unused %s suggestions, no changes to the system' → →)"
 else
     baner "$(t 'full run')" "$(t 'updates %s cleanup and hygiene %s checks %s report' → → →)"
@@ -211,19 +216,23 @@ if [ "$TYLKO_STAN" -eq 0 ]; then
     krok "1/6 $(t System)" "$(t 'dnf packages, flatpak apps, programs outside the repositories, firmware')"
     if pominiety system; then echo "   $(t 'Skipped (--skip).')"; wynik info System "$(t 'skipped (--skip)')"; else aktualizuj_system; fi
     krok "2/6 $(t Tools)" "$(t 'tools from plugins, uv, npm, cargo, pip, binaries from GitHub')"
-    if pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
+    if [ "$PLAN" -eq 1 ]; then echo "   $(t 'Not in the plan yet.')"; wynik info Narzędzia "$(t 'not in the plan yet')"
+    elif pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
     krok "3/6 $(t Cleanup)" "$(t 'unneeded packages, journal, cache, old versions and leftovers (hygiene)')"
-    if pominiety sprzatanie; then echo "   $(t 'Skipped (--skip).')"; wynik info Sprzątanie "$(t 'skipped (--skip)')"
+    if [ "$PLAN" -eq 1 ]; then echo "   $(t 'Not in the plan yet.')"; wynik info Sprzątanie "$(t 'not in the plan yet')"
+    elif pominiety sprzatanie; then echo "   $(t 'Skipped (--skip).')"; wynik info Sprzątanie "$(t 'skipped (--skip)')"
     elif [ "$BATERIA_STOP" -eq 1 ]; then echo "   $(t 'Skipped: battery below %s%% without a charger.' "$BATERIA_MIN")"
     else sprzatanie; fi
 fi
 
-krok "4/6 $(t Checks)" "$(t 'security, health, dependencies, network, manual updates')"
-do_logu stan_systemu
-krok "5/6 $(t 'Unused and leftovers')" "$(t 'what lies around, never updates or nothing uses')"
-do_logu krok_nieuzywanych
-krok "6/6 $(t Suggestions)" "$(t 'changes worth considering, each with evidence from this machine')"
-do_logu krok_propozycji
+if [ "$PLAN" -eq 0 ]; then
+    krok "4/6 $(t Checks)" "$(t 'security, health, dependencies, network, manual updates')"
+    do_logu stan_systemu
+    krok "5/6 $(t 'Unused and leftovers')" "$(t 'what lies around, never updates or nothing uses')"
+    do_logu krok_nieuzywanych
+    krok "6/6 $(t Suggestions)" "$(t 'changes worth considering, each with evidence from this machine')"
+    do_logu krok_propozycji
+fi
 
 krok "$(t Summary)"
 pokaz_podsumowanie

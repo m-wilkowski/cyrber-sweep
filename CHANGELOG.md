@@ -3,6 +3,7 @@
 ## Nieopublikowane
 
 - Drugi `sweep` uruchomiony zaraz po pierwszym nie kończy się już komunikatem „inny przebieg jeszcze trwa”: blokadę przebiegu trzymało do minuty po jego końcu podtrzymywanie sudo w tle.
+- `sweep --plan` (`--dry-run`) pokazuje, co zaktualizowałby krok 1: tabelę pakietów z `dnf upgrade --assumeno`, flatpaki, programy z wtyczek i firmware, bez migawki i bez zmian w systemie. Plan nie zmienia okna spraw ani nie wysyła dymka, a kroki 2 i 3 dojdą do planu w kolejnej wersji.
 
 ## 0.3.0 (14.12.2026)
 
