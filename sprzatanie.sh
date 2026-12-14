@@ -182,6 +182,26 @@ stan_worktree() {
     fi
     stan_galezi "$wt"
 }
+# lista_pr URL [GAŁĄŹ]: PR/MR repo z bieżącego katalogu (stan, gałąź, sha, numer), najwyżej 500 ostatnich;
+# z GAŁĘZIĄ tylko jej, bo starszy PR wypada poza 500 (CYRBER 14.12.2026: lista od #4953, draft #4793).
+lista_pr() {
+    local strony p ostatnia=5
+    if [[ $1 == *github.com* ]]; then
+        jako_wlasciciel gh pr list --state all --limit 500 ${2:+--head "$2"} --json state,headRefName,headRefOid,number \
+            --jq '.[] | [(.state | ascii_downcase), .headRefName, .headRefOid, "#\(.number)"] | @tsv'
+    else
+        # Awaria jednej strony daje niepełną listę i fałszywe „bez PR”, więc przerywa całość,
+        # a awaria pierwszej (kod 2) to serwer, który nie odpowiada, więc reszta jego repo go nie pyta.
+        [ -n "${2:-}" ] && ostatnia=1
+        strony=$(for ((p = 1; p <= ostatnia; p++)); do jako_wlasciciel glab mr list --all -P 100 -p "$p" ${2:+--source-branch "$2"} -F json || exit $((p == 1 ? 2 : 1)); done) &&
+            python3 -Ic 'import json,sys
+s, i, d = sys.stdin.read(), 0, json.JSONDecoder()
+while (i := s.find("[", i)) >= 0:
+    lista, i = d.raw_decode(s, i)
+    for m in lista:
+        print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
+    fi
+}
 # Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu z tą samą głową
 # albo z odłączonym HEAD, którego commity są na remote.
 stan_galezi() {
@@ -204,25 +224,14 @@ stan_galezi() {
     if [ -n "${WT_MILCZY[$serwer]+x}" ]; then
         WT_PR[$WT_REPO]=""
     elif [ -z "${WT_PR[$WT_REPO]+x}" ]; then
-        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && if [[ $url == *github.com* ]]; then
-            jako_wlasciciel gh pr list --state all --limit 500 --json state,headRefName,headRefOid,number \
-                --jq '.[] | [(.state | ascii_downcase), .headRefName, .headRefOid, "#\(.number)"] | @tsv'
-        else
-            # Awaria jednej strony daje niepełną listę i fałszywe „bez PR”, więc przerywa całość,
-            # a awaria pierwszej (kod 2) to serwer, który nie odpowiada, więc reszta jego repo go nie pyta.
-            strony=$(for p in 1 2 3 4 5; do jako_wlasciciel glab mr list --all -P 100 -p "$p" -F json || exit $((p == 1 ? 2 : 1)); done) &&
-                python3 -Ic 'import json,sys
-s, i, d = sys.stdin.read(), 0, json.JSONDecoder()
-while (i := s.find("[", i)) >= 0:
-    lista, i = d.raw_decode(s, i)
-    for m in lista:
-        print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
-        fi 2>/dev/null); kod=$?
+        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && lista_pr "$url" 2>/dev/null); kod=$?
         if [ "$kod" -ne 0 ]; then WT_PR[$WT_REPO]=""; [ "$kod" -eq 2 ] && [[ $url != *github.com* ]] && WT_MILCZY[$serwer]=1
         else jako_wlasciciel mkdir -p "${lista%/*}"; printf '%s\n' "${WT_PR[$WT_REPO]}" | do_pliku_wlasciciela "$lista"; fi
     fi
     [ -n "${WT_MILCZY[$serwer]+x}" ] && WT_SERWER=$serwer
     wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
+    [ -z "$wiersz" ] && [ -n "${WT_PR[$WT_REPO]}" ] &&
+        wiersz=$(cd "$WT_REPO" && lista_pr "$url" "$WT_GALAZ" 2>/dev/null | awk -F'\t' -v b="$WT_GALAZ" '$2 == b' | head -1)
     IFS=$'\t' read -r stan _ sha nr <<<"$wiersz"
     if [ -z "${WT_PR[$WT_REPO]}" ]; then
         WT_STAN=w_toku; WT_OPIS=$(t 'PR state unknown')
