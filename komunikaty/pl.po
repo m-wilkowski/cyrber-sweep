@@ -562,6 +562,9 @@ msgstr "commity tylko lokalnie"
 msgid "PR state unknown"
 msgstr "stan PR nieznany"
 
+msgid "(state from %s)"
+msgstr "(stan z %s)"
+
 msgid "%s merged"
 msgstr "%s scalony"
 
