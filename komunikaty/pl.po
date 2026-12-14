@@ -856,6 +856,9 @@ msgstr "Usługi działające na starych bibliotekach:"
 msgid "(reboot only)"
 msgstr "(tylko reboot)"
 
+msgid "services on old libraries: %s"
+msgstr "usługi na starych bibliotekach: %s"
+
 msgid "(logging out refreshes the GNOME session, gdm itself the next reboot; restarting gdm.service closes the session)"
 msgstr "(sesję GNOME odświeży wylogowanie, samo gdm najbliższy reboot; restart gdm.service zamknie sesję)"
 

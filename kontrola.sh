@@ -116,7 +116,6 @@ kontrola_restartu() {
     jadro=$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' kernel-core 2>/dev/null | sort -V | tail -1)
     if grep -q 'should not be necessary' <<<"$restart"; then
         echo "   $ZN_NIE"
-        wynik ok Restart "$(t 'not needed')"
     elif grep -q 'Reboot is required' <<<"$restart"; then
         echo "   $ZN_UWAGA $(t 'YES, updated since boot:')"
         grep -E '^ +\* ' <<<"$restart" | sed 's/^ */      /'
@@ -177,6 +176,16 @@ kontrola_restartu() {
     # gdm na starej mesie = także gnome-shell bieżącej sesji; restart gdm.service zamyka sesję.
     grep -qx 'gdm.service' <<<"$uslugi" &&
         echo "   $(t '(logging out refreshes the GNOME session, gdm itself the next reboot; restarting gdm.service closes the session)')"
+    # Bez rebootu usługa na starej bibliotece zostaje taka do restartu (14.12.2026 cups.service po
+    # libcupsfilters, a podsumowanie pisało „niepotrzebny”). gdm i usługi „tylko reboot” zostają poza poleceniem.
+    grep -q 'should not be necessary' <<<"$restart" || return 0
+    local do_restartu
+    do_restartu=$(grep -vE ' |^gdm\.service$' <<<"$lista_uslug" | paste -sd' ')
+    if [ -n "$do_restartu" ]; then
+        wynik uwaga Restart "$(t 'services on old libraries: %s' "${do_restartu// /, }")" "" "sudo systemctl try-restart $do_restartu"
+    else
+        wynik ok Restart "$(t 'not needed')"
+    fi
 }
 
 # --- Bezpieczeństwo i kopie -----------------------------------------------------------------
