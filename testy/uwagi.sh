@@ -172,4 +172,17 @@ for p in "sudo systemctl try-restart cups.service" "sudo systemctl try-restart c
 for p in "sudo systemctl try-restart cups.service; rm -rf ~" "sudo systemctl try-restart" "sudo systemctl try-restart \$(id).service"; do
     uruchom "dozwolona_naprawa $(printf '%q' "$p")" && zle "U31e przepuszczone: $p" || ok "U31e odrzucone: $p"; done
 
+# U32. Bezpieczeństwo: nowa usługa systemowa z oceną UNSAFE w systemd-analyze security. Na Fedorze
+#      takich usług jest domyślnie kilkadziesiąt, więc uwaga dotyczy tylko zmiany względem poprzedniego przebiegu.
+narazenie() {  # narazenie LINIA…: wynik systemd-analyze security, plik stanu w tym samym $T
+    rm -f "$T/pods"; printf '%s\n' "UNIT EXPOSURE PREDICATE HAPPY" "$@" >"$T/analiza"
+    out=$(uruchom 'systemd-analyze() { cat "$T/analiza"; }; kontrola_narazenia')
+}
+nowy; narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 6.0 MEDIUM x"
+[ ! -s "$T/pods" ] && ok "U32a pierwszy przebieg bez uwagi" || zle "U32a: $out | $(cat "$T/pods")"
+narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 9.6 UNSAFE x" "obca.service 9.8 UNSAFE x"
+sprawdz "U32b nowa usługa UNSAFE" '^uwaga\tBezpieczeństwo\t.*obca\.service.*sshd\.service.*systemd-analyze security'
+narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 9.6 UNSAFE x" "obca.service 9.8 UNSAFE x"
+[ ! -s "$T/pods" ] && ok "U32c bez zmian bez uwagi" || zle "U32c: $out | $(cat "$T/pods")"
+
 rm -rf "$S"/t.*; exit $wynik

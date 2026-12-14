@@ -385,6 +385,22 @@ kontrola_hsi() {
     return 0
 }
 
+# Narażenie usług systemowych (systemd-analyze security). Na Fedorze kilkadziesiąt usług ma domyślnie
+# ocenę UNSAFE, więc uwaga dotyczy tylko usług, które od poprzedniego przebiegu doszły do tej oceny,
+# np. nowo zainstalowanego demona bez ograniczeń.
+kontrola_narazenia() {
+    local plik="$KATALOG_LOGOW/narazenie.ostatnio" teraz nowe
+    command -v systemd-analyze >/dev/null || return 0
+    teraz=$(systemd-analyze security --no-pager 2>/dev/null | awk '$3 == "UNSAFE" { print $1 }' | sort)
+    if [ -f "$plik" ] && nowe=$(comm -13 "$plik" - <<<"$teraz" | grep .); then
+        echo "-- $(t 'System services:')"
+        uwaga_stanu Bezpieczeństwo "$(t 'new services rated UNSAFE: %s (systemd-analyze security UNIT)' "$(paste -sd, <<<"$nowe" | sed 's/,/, /g')")"
+    else
+        echo "-- $(t 'System services:') $(t '%s rated UNSAFE, no new ones' "$(grep -c . <<<"$teraz")")"
+    fi
+    echo "$teraz" | do_pliku_wlasciciela "$plik"
+}
+
 kontrola_bezpieczenstwa() {
     local t
     t=$EPOCHREALTIME; kontrola_kopii; odmierz "$(t backup)" "$t"
@@ -396,6 +412,8 @@ kontrola_bezpieczenstwa() {
     t=$EPOCHREALTIME; kontrola_zapory; odmierz "$(t firewall)" "$t"
     echo
     kontrola_hsi
+    echo
+    kontrola_narazenia
 }
 
 # --- Zdrowie --------------------------------------------------------------------------------

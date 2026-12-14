@@ -1728,3 +1728,12 @@ msgstr "Polecenie zaproponowane przez AI, sprawdź je przed Enterem"
 
 msgid "sweep: %s, line %s: ANALIZA_AI is claude or empty"
 msgstr "sweep: %s, wiersz %s: ANALIZA_AI to claude albo nic"
+
+msgid "System services:"
+msgstr "Usługi systemowe:"
+
+msgid "new services rated UNSAFE: %s (systemd-analyze security UNIT)"
+msgstr "nowe usługi z oceną UNSAFE: %s (systemd-analyze security JEDNOSTKA)"
+
+msgid "%s rated UNSAFE, no new ones"
+msgstr "%s z oceną UNSAFE, bez nowych"
