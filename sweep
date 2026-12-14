@@ -182,8 +182,9 @@ if ! sudo -n true 2>/dev/null && ! { : </dev/tty; } 2>/dev/null; then
     exit 1
 fi
 sudo -v || exit 1
-# Podtrzymuje sudo w tle, żeby hasło było potrzebne tylko raz.
-while true; do sudo -n true; sleep 60; kill -0 "$$" 2>/dev/null || exit; done 2>/dev/null &
+# Podtrzymuje sudo w tle, żeby hasło było potrzebne tylko raz. Bez deskryptora blokady i wyjścia
+# przebiegu: `sleep 60` żyje jeszcze do minuty po końcu sweep i trzymałby blokadę.
+while true; do sudo -n true; sleep 60; kill -0 "$$" 2>/dev/null || exit; done >/dev/null 2>&1 9<&- &
 KEEP=$!
 # Przerwany przebieg (Ctrl+C, zamknięte okno) zostawiał samotną migawkę pre, jak nr 1597 z 30.09.2026.
 zakoncz() {
