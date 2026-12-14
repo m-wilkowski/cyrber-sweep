@@ -132,7 +132,11 @@ oproznij_kwarantanne() {
         rm -rf -- "$d" && ile=$((ile + 1))
         sed -i "/^$(basename "$d")\t/d" "$KWARANTANNA/spis.tsv"
     done
-    [ "$ile" -gt 0 ] && pozycja "✕" "$(t quarantine)" "$(tn "$ile" '%d day older than %s days removed for good' '%d days older than %s days removed for good' "$ile" "$KWARANTANNA_DNI")"
+    if [ "$ile" -gt 0 ] && [ "${PLAN:-0}" -eq 1 ]; then
+        pozycja "✕" "$(t quarantine)" "$(tn "$ile" '%d day older than %s days would go for good' '%d days older than %s days would go for good' "$ile" "$KWARANTANNA_DNI")"
+    elif [ "$ile" -gt 0 ]; then
+        pozycja "✕" "$(t quarantine)" "$(tn "$ile" '%d day older than %s days removed for good' '%d days older than %s days removed for good' "$ile" "$KWARANTANNA_DNI")"
+    fi
     return 0
 }
 

@@ -22,11 +22,8 @@ czysc_npx() {
     [ -d "$katalog" ] || return 0
     while IFS= read -r -d '' wpis; do
         pgrep -f -- "$wpis" >/dev/null && continue
-        if [ "${PLAN:-0}" -eq 1 ]; then
-            dolicz "$wpis" && echo "   $(t 'to remove: %s' "$(basename "$wpis")")"
-        else
-            rm -rf -- "$wpis" && echo "   $(t 'removed %s' "$(basename "$wpis")")"
-        fi
+        if [ "${PLAN:-0}" -eq 1 ]; then dolicz "$wpis"; else rm -rf -- "$wpis"; fi &&
+            pozycja "✕" "npx ${wpis##*/}" "$(t 'entry older than 30 days')"
     done < <(find "$katalog" -mindepth 1 -maxdepth 1 -type d -mtime +30 -print0)
 }
 
@@ -70,7 +67,9 @@ czysc_docker() {
         fi
     done < <(docker volume ls -q -f dangling=true -f label=com.docker.volume.anonymous 2>/dev/null)
     local wolumeny cache
-    if [ "$usuniete" -gt 0 ]; then wolumeny=$(t 'removed %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")"); else wolumeny=$(t none); fi
+    if [ "$usuniete" -eq 0 ]; then wolumeny=$(t none)
+    elif [ "${PLAN:-0}" -eq 1 ]; then wolumeny=$(t 'to remove %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")")
+    else wolumeny=$(t 'removed %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")"); fi
     [ "$zostaly" -gt 0 ] && wolumeny+=$(t ', %s younger ones stay' "$zostaly")
     zapisz "   $(t 'anonymous volumes older than %s days: %s' "$DOCKER_WOLUMEN_DNI" "$wolumeny")"
     if [ "${PLAN:-0}" -eq 1 ]; then
@@ -359,7 +358,7 @@ sprzatanie() {
     t=$EPOCHREALTIME
     # Wynik dnf i flatpaka widać tylko na ekranie, więc do logu idzie lista usuniętych pakietów.
     NIE_W_PLANIE=()
-    pokaz "-- dnf autoremove"
+    if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- dnf autoremove --assumeno $(t '(dnf stops before the transaction)')"; else pokaz "-- dnf autoremove"; fi
     transakcja=$(ostatnia_transakcja_dnf)
     if [ "${PLAN:-0}" -eq 1 ]; then
         # dnf przerywa transakcję kodem 1 i sam podaje zwalniane miejsce.
@@ -421,7 +420,9 @@ sprzatanie() {
     odmierz "$(t 'old versions')" "$t"; t=$EPOCHREALTIME
     pokaz "-- $(t 'hygiene: leftovers without a program and unchanged for %s days' "$HIGIENA_DNI")"
     czysc_pozostalosci
-    if [ "$HIGIENA_KWARANTANNA" -gt 0 ]; then
+    if [ "$HIGIENA_KWARANTANNA" -gt 0 ] && [ "${PLAN:-0}" -eq 1 ]; then
+        wynik ok Higiena "$(tn "$HIGIENA_KWARANTANNA" '%d item would go to quarantine (%s)' '%d items would go to quarantine (%s)' "$HIGIENA_KWARANTANNA" "$(czytelnie "$HIGIENA_BAJTY")")"
+    elif [ "$HIGIENA_KWARANTANNA" -gt 0 ]; then
         wynik ok Higiena "$(tn "$HIGIENA_KWARANTANNA" '%d item to quarantine (%s), sweep --quarantine' '%d items to quarantine (%s), sweep --quarantine' "$HIGIENA_KWARANTANNA" "$(czytelnie "$HIGIENA_BAJTY")")"
     elif [ "$HIGIENA_BAJTY" -gt 0 ]; then
         wynik ok Higiena "$(t 'old cache and dead links removed (%s)' "$(czytelnie "$HIGIENA_BAJTY")")"
