@@ -1,6 +1,7 @@
 #!/bin/bash
 # Instaluje Sweep: kod w $PREFIX/lib/cyrber-sweep (właściciel root, 0755/0644), polecenie
-# $PREFIX/bin/sweep, tłumaczenia w $PREFIX/share/locale, ikona i skrót w menu w $PREFIX/share. Domyślnie PREFIX=/usr/local. Uruchom: sudo ./install.sh
+# $PREFIX/bin/sweep, tłumaczenia w $PREFIX/share/locale, ikona i skrót w menu w $PREFIX/share,
+# jednostki timera w $PREFIX/lib/systemd/system. Domyślnie PREFIX=/usr/local. Uruchom: sudo ./install.sh
 # Budowa pakietu: PREFIX=/usr DESTDIR=KATALOG ./install.sh bez roota, właściciela ustawia pakiet.
 # Testy wczytują wszystkie *.sh z katalogu jako moduły; wczytany instalator nic nie robi.
 # Komunikaty po angielsku: instalator działa, zanim tłumaczenia trafią na miejsce.
@@ -31,4 +32,8 @@ for po in "$ZRODLO"/komunikaty/*.po; do
 done
 install -D "${WLASCICIEL[@]}" -m 0644 "$ZRODLO/dane/cyrber-sweep.svg" "$DESTDIR$PREFIX/share/icons/hicolor/scalable/apps/cyrber-sweep.svg"
 install -D "${WLASCICIEL[@]}" -m 0644 "$ZRODLO/dane/cyrber-sweep.desktop" "$DESTDIR$PREFIX/share/applications/cyrber-sweep.desktop"
+JEDNOSTKI=$PREFIX/lib/systemd/system
+install -d "${WLASCICIEL[@]}" -m 0755 "$DESTDIR$JEDNOSTKI"
+sed "s|@PREFIX@|$PREFIX|" "$ZRODLO/dane/cyrber-sweep@.service" | install "${WLASCICIEL[@]}" -m 0644 /dev/stdin "$DESTDIR$JEDNOSTKI/cyrber-sweep@.service"
+install "${WLASCICIEL[@]}" -m 0644 "$ZRODLO/dane/cyrber-sweep@.timer" "$DESTDIR$JEDNOSTKI/"
 echo "Installed in $DESTDIR$CEL, command: $PREFIX/bin/sweep"

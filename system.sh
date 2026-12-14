@@ -250,14 +250,18 @@ ma_snappera() { sudo snapper -c root get-config >/dev/null 2>&1; }
 # Krok 1. Para migawek pre/post obejmuje cały przebieg: `sudo snapper status PRE..POST` pokazuje,
 # co się zmieniło. Algorytm number podpina migawki pod NUMBER_LIMIT, inaczej zostają na zawsze.
 ZASILANIE=/sys/class/power_supply
+# bateria_ponizej_minimum: bez zasilacza i z baterią poniżej BATERIA_MIN; poziom baterii w BATERIA.
+bateria_ponizej_minimum() {
+    local zasilacz
+    zasilacz=$(cat "$ZASILANIE/AC/online" 2>/dev/null)
+    BATERIA=$(cat "$ZASILANIE/BAT0/capacity" 2>/dev/null)
+    [ "$zasilacz" = 0 ] && [ "${BATERIA:-100}" -lt "$BATERIA_MIN" ]
+}
 aktualizuj_system() {
     # Rozładowana bateria w środku transakcji dnf albo zapisu firmware zostawia system w połowie.
-    local zasilacz bateria
-    zasilacz=$(cat "$ZASILANIE/AC/online" 2>/dev/null)
-    bateria=$(cat "$ZASILANIE/BAT0/capacity" 2>/dev/null)
-    if [ "$zasilacz" = 0 ] && [ "${bateria:-100}" -lt "$BATERIA_MIN" ]; then
-        blad "$(t 'battery %s%% without a charger: steps 1 and 3 skipped, plug in the charger and run again' "$bateria")"
-        wynik blad System "$(t 'skipped, battery %s%% without a charger' "$bateria")"
+    if bateria_ponizej_minimum; then
+        blad "$(t 'battery %s%% without a charger: steps 1 and 3 skipped, plug in the charger and run again' "$BATERIA")"
+        wynik blad System "$(t 'skipped, battery %s%% without a charger' "$BATERIA")"
         BATERIA_STOP=1
         return 0
     fi

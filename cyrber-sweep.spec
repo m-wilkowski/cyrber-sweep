@@ -9,6 +9,7 @@ Source0:        %{url}/archive/v%{version}/%{name}-%{version}.tar.gz
 
 BuildArch:      noarch
 BuildRequires:  gettext
+BuildRequires:  systemd-rpm-macros
 
 Requires:       bash
 Requires:       coreutils
@@ -32,6 +33,15 @@ it needs only for single checks are optional: Sweep reports what is missing.
 PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %find_lang %{name}
 
+%post
+%systemd_post %{name}@.timer
+
+%preun
+%systemd_preun %{name}@.timer
+
+%postun
+%systemd_postun %{name}@.timer
+
 %files -f %{name}.lang
 %license LICENSE
 %doc README.md README.en.md CHANGELOG.md
@@ -39,6 +49,8 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_prefix}/lib/%{name}/
 %{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
 %{_datadir}/applications/%{name}.desktop
+%{_unitdir}/%{name}@.service
+%{_unitdir}/%{name}@.timer
 
 %changelog
 * Mon Dec 14 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.2.0-1
