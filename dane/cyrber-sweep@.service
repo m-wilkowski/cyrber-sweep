@@ -8,6 +8,8 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 Environment=PKEXEC_UID=%i
-ExecStart=@PREFIX@/bin/sweep --timer
+# Przez bash: skrypt ma kontekst lib_t, więc uruchomiony wprost zostałby w domenie init_t,
+# a tej SELinux nie pozwala uruchomić sudo.
+ExecStart=/usr/bin/bash @PREFIX@/lib/cyrber-sweep/sweep --timer
 Nice=10
 IOSchedulingClass=idle

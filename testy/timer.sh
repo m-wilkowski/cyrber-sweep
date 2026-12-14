@@ -8,10 +8,12 @@ export XDG_CONFIG_HOME="$S/config"
 ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
 
 # T1. Jednostki w $PREFIX/lib/systemd/system, polecenie z PREFIX, właściciel z nazwy instancji.
+#     Skrypt z kontekstem lib_t uruchomiony wprost przez systemd zostaje w domenie init_t, której
+#     SELinux nie pozwala uruchomić sudo; bash (shell_exec_t) przechodzi do unconfined_service_t.
 D="$S/destdir"
 env PREFIX=/usr DESTDIR="$D" bash "$L/install.sh" >/dev/null 2>&1
 U="$D/usr/lib/systemd/system"
-grep -qx 'ExecStart=/usr/bin/sweep --timer' "$U/cyrber-sweep@.service" 2>/dev/null &&
+grep -qx 'ExecStart=/usr/bin/bash /usr/lib/cyrber-sweep/sweep --timer' "$U/cyrber-sweep@.service" 2>/dev/null &&
     grep -qx 'Environment=PKEXEC_UID=%i' "$U/cyrber-sweep@.service" && grep -qx 'Type=oneshot' "$U/cyrber-sweep@.service" &&
     ok "T1 usługa z poleceniem i właścicielem" || zle "T1: $(cat "$U/cyrber-sweep@.service" 2>&1)"
 # T2. Raz dziennie o 9:30, z nadrabianiem po włączeniu komputera.
@@ -20,7 +22,7 @@ grep -qx 'OnCalendar=\*-\*-\* 09:30:00' "$U/cyrber-sweep@.timer" 2>/dev/null && 
     ok "T2 timer o 9:30 z Persistent" || zle "T2: $(cat "$U/cyrber-sweep@.timer" 2>&1)"
 # T3. Jednostki poprawne dla systemd (tam, gdzie jest systemd-analyze).
 if command -v systemd-analyze >/dev/null && [ -d /run/systemd/system ]; then
-    sed -i "s|/usr/bin/sweep|$L/sweep|" "$U/cyrber-sweep@.service"
+    sed -i "s|/usr/lib/cyrber-sweep/sweep|$L/sweep|" "$U/cyrber-sweep@.service"
     out=$(systemd-analyze verify "$U/cyrber-sweep@1000.timer" 2>&1) && ok "T3 systemd-analyze verify" || zle "T3: $out"
 fi
 
