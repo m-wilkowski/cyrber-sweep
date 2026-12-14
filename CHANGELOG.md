@@ -1,5 +1,15 @@
 # Zmiany
 
+## 0.2.0 (14.12.2026)
+
+- Program nazywa się teraz Sweep i ma nowe logo w podsumowaniu, a pakiet, polecenie `sweep` i katalogi konfiguracji zostają bez zmian.
+- Kliknięcie dymka po przebiegu otwiera okno spraw, w którym przycisk Napraw uruchamia w terminalu polecenie naprawcze, a przycisk Ignoruj ten rodzaj ukrywa powtarzalną sprawę w kolejnych dymkach. Dymek działa także po zamknięciu okna terminala.
+- Po ustawieniu `ANALIZA_AI=claude` w konfiguracji model językowy z abonamentu właściciela czyta przebieg ze sprawami i proponuje polecenie naprawcze, które okno spraw pokazuje z ostrzeżeniem przed uruchomieniem.
+- Krok 4 zgłasza pakiety, które dnf pominął przy aktualizacji, usługi, które padły od startu systemu, choć nie są już w stanie failed, zajętość miejsca i i-węzłów `/tmp`, a także usługi działające na starych bibliotekach z restartem w oknie spraw.
+- Bez VPN sweep sprawdza serwer GitLaba w 3 sekundy zamiast czekać na `glab`, pyta go raz na przebieg i podaje stan merge requestów z ostatniego przebiegu, w którym serwer odpowiedział.
+- Flatpak ma trzy próby sprawdzenia aktualizacji, błąd podaje przyczynę od flatpaka, a log wymienia zaktualizowane aplikacje.
+- Domyślna aplikacja typu plików nie trafia do aplikacji nieużywanych, rozmiar dziennika przy polskim locale nie traci części ułamkowej, a odmowy SELinux do nieoznaczonych jeszcze urządzeń przy starcie systemu nie dają uwagi.
+
 ## 0.1.7 (05.12.2026)
 
 - Odmowy SELinux przy odczycie katalogu `/dev/accel` z NPU AMD przez programy użytkownika oraz przy przejściu `pasta` przez `~/.local` nie dają już uwagi.
