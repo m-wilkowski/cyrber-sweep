@@ -48,6 +48,7 @@ sweep
 | `-y`, `--tak`, `--yes` | dnf i fwupdmgr nie pytają o potwierdzenie |
 | `--wszystko`, `--all` | aktualizuje narzędzia także wtedy, gdy były sprawdzane w ciągu doby |
 | `--offline` | pakiety dnf instaluje restart (`sudo dnf offline reboot`), a nie działająca sesja |
+| `--plan`, `--dry-run` | co zaktualizowałby krok 1: pakiety dnf (tabela z `dnf upgrade --assumeno`), flatpaki, wtyczki i firmware, bez zmian w systemie |
 | `--stan`, `--status` | tylko kroki 4-6, bez zmian w systemie |
 | `--siec`, `--network` | tylko diagnostyka sieci, bez sudo |
 | `--bez-predkosci`, `--no-speed` | bez testu prędkości (ok. 70 MB ruchu) |

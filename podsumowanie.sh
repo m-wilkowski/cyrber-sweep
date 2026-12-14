@@ -131,6 +131,7 @@ panel_uwag() {
 naglowek_przebiegu() {
     local tryb trend
     if [ "$TYLKO_SIEC" -eq 1 ]; then tryb=$(t 'network only')
+    elif [ "${PLAN:-0}" -eq 1 ]; then tryb=$(t 'plan')
     elif [ "$TYLKO_STAN" -eq 1 ]; then tryb=$(t 'status only')
     else tryb=$(t 'full run'); trend=$(trend_przebiegow); fi
     echo "$(data "$(t '%%F %%H:%%M')") · $((SECONDS / 60)) min $((SECONDS % 60)) s${trend:+ $trend} · $tryb"
@@ -344,6 +345,8 @@ pokaz_podsumowanie() {
     fi
     [ -n "${MIGAWKA_POST:-}" ] && printf '%s%s%s\n' "$SZARY" "$(t 'File changes: sudo snapper -c root status %s..%s' "$MIGAWKA_PRE" "$MIGAWKA_POST")" "$ZWYKLY"
     printf '%sLog: %s%s\n' "$SZARY" "${LOG_CEL:-$LOG}" "$ZWYKLY"
+    # Plan niczego nie naprawia, więc okno spraw i dymek zostają przy ostatnim prawdziwym przebiegu.
+    [ "${PLAN:-0}" -eq 1 ] && return 0
     zapisz_uwagi
     analiza_ai
     powiadom

@@ -55,7 +55,9 @@ aktualizuj_wtyczke() {
         blad "$(t '%s (version check)' "$NAZWA")"
     elif nowsza "$obecna" "$najnowsza"; then
         pozycja "↑" "$NAZWA" "$obecna → $najnowsza"
-        if wtyczka_aktualizuj "$obecna" "$najnowsza"; then
+        if [ "${PLAN:-0}" -eq 1 ]; then
+            :
+        elif wtyczka_aktualizuj "$obecna" "$najnowsza"; then
             SPRAWDZONE_WTYCZKI[$NAZWA]=$najnowsza
         else
             blad "$(t '%s (update to %s)' "$NAZWA" "$najnowsza")"
@@ -217,6 +219,9 @@ aktualizuj_flatpaki() {
         przyczyna=$(grep . "$plik" | tail -1 | sed 's/^[^ :]*: //')
         blad "flatpak remote-ls --updates: ${przyczyna:-$(t '(no network or Flathub does not respond)')}"
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak not checked')"
+    elif [ -n "$flatpaki" ] && [ "${PLAN:-0}" -eq 1 ]; then
+        sed 's/^/   /' <<<"$flatpaki"
+        SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d to update' '%d to update' "$(grep -c . <<<"$flatpaki")")"
     elif [ -n "$flatpaki" ]; then
         flatpak update -y || blad "flatpak update"
         # Wynik flatpaka widać tylko na ekranie, więc log dostaje listę, jak przy dnf.
@@ -237,12 +242,31 @@ aktualizuj_firmware() {
     pokaz "-- fwupdmgr update"
     fwupdmgr refresh >/dev/null 2>&1
     # Kod 2 = brak aktualizacji. Wcześniej `|| true` połykało także prawdziwe błędy.
-    fwupdmgr update --no-reboot-check "${TAK[@]}" || kod_fwupd=$?
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        fwupdmgr get-updates --no-unreported-check </dev/null || kod_fwupd=$?
+    else
+        fwupdmgr update --no-reboot-check "${TAK[@]}" || kod_fwupd=$?
+    fi
     case $kod_fwupd in
         0|2) ;;
-        *) blad "fwupdmgr update $(t '(code %s; the same after refusing the installation)' "$kod_fwupd")" ;;
+        *) blad "fwupdmgr $(t '(code %s; the same after refusing the installation)' "$kod_fwupd")" ;;
     esac
     odmierz fwupd "$start"
+}
+
+# plan_dnf: sweep --plan pokazuje transakcję z `dnf upgrade --assumeno`, które ją przerywa kodem 1,
+# a liczbę pakietów daje check-upgrade (kod 100) z metadanych roota, bo tekst dnf jest w języku
+# interfejsu, a dnf użytkownika ma własny, starszy cache.
+plan_dnf() {
+    local lista kod ile
+    sudo dnf upgrade --assumeno "${DNF_OPCJE[@]}"
+    lista=$(sudo dnf -q -C check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
+    case $kod in
+        100) ile=$(awk 'NF >= 3' <<<"$lista" | grep -c .)
+             SYSTEM_OPIS="dnf: $(tn "$ile" '%d package to upgrade' '%d packages to upgrade' "$ile")" ;;
+        0)   SYSTEM_OPIS="$(t 'dnf unchanged')" ;;
+        *)   blad "dnf check-upgrade $(t '(code %s)' "$kod")"; SYSTEM_OPIS="$(t 'dnf not checked')" ;;
+    esac
 }
 
 ma_snappera() { sudo snapper -c root get-config >/dev/null 2>&1; }
@@ -259,7 +283,7 @@ bateria_ponizej_minimum() {
 }
 aktualizuj_system() {
     # Rozładowana bateria w środku transakcji dnf albo zapisu firmware zostawia system w połowie.
-    if bateria_ponizej_minimum; then
+    if [ "${PLAN:-0}" -eq 0 ] && bateria_ponizej_minimum; then
         blad "$(t 'battery %s%% without a charger: steps 1 and 3 skipped, plug in the charger and run again' "$BATERIA")"
         wynik blad System "$(t 'skipped, battery %s%% without a charger' "$BATERIA")"
         BATERIA_STOP=1
@@ -267,7 +291,9 @@ aktualizuj_system() {
     fi
     # Bez snappera z konfiguracją root (domyślna Fedora Workstation) aktualizacje idą bez migawek,
     # a krok 4 zgłasza to jako uwagę. Gdy snapper jest, a migawka nie powstaje, przebieg staje.
-    if ma_snappera; then
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        :
+    elif ma_snappera; then
         MIGAWKA_PRE=$(sudo snapper -c root create -t pre -p --cleanup-algorithm number -d "sweep $(date '+%F %H:%M')") || {
             echo "$(t 'The snapshot was not created, stopping before dnf.')" >&2
             exit 1
@@ -287,7 +313,9 @@ aktualizuj_system() {
     swieze_metadane_dnf
     # Bez --refresh: metadane są świeże z kroku wyżej, a ponowne odświeżenie mogło trafić na
     # spóźniony serwer jeszcze raz.
-    if [ "$OFFLINE" -eq 1 ]; then
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        plan_dnf
+    elif [ "$OFFLINE" -eq 1 ]; then
         # --offline: dnf pobiera i zapisuje transakcję, a instaluje ją restart, bez podmiany
         # glibc, dbus i gnome-shell pod działającą sesją.
         if sudo dnf upgrade --offline "${DNF_OPCJE[@]}" "${TAK[@]}"; then
@@ -302,7 +330,7 @@ aktualizuj_system() {
     fi
     odmierz dnf "$start"
     po=$(ostatnia_transakcja_dnf)
-    if [ "$OFFLINE" -eq 1 ]; then
+    if [ "$OFFLINE" -eq 1 ] || [ "${PLAN:-0}" -eq 1 ]; then
         :
     elif [ -n "$po" ] && [ "$po" != "$przed" ]; then
         zmiany=$(dnf history info "$po" 2>/dev/null |
