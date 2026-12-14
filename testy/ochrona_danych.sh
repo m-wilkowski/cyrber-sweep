@@ -5,7 +5,7 @@ L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap '
 . "$L/testy/jezyk.sh"
 # Konfiguracja i wtyczki z prawdziwego ~ nie mogą trafić do testów.
 export XDG_CONFIG_HOME="$S/config"
-zaladuj='unset GITHUB_TOKEN; export LOG=$T/log; set -u; for m in '"$L"'/*.sh; do . "$m"; done; sudo() { :; }'
+zaladuj='unset GITHUB_TOKEN; export LOG=$T/log KATALOG_LOGOW=$T; set -u; for m in '"$L"'/*.sh; do . "$m"; done; sudo() { :; }'
 ok() { echo "OK   $1"; }; zle() { echo "FAIL $1"; wynik=1; }
 nowy() { T=$(mktemp -d "$S/t.XXXX"); export T; }
 
@@ -67,7 +67,7 @@ out=$(HOME=$T/home bash -c "$zaladuj; osierocone_katalogi")
 #     (sweep 03.12.2026 08:45 podał 17 worktree SOAR bez MR, choć !328 istniał).
 nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
 git -C "$T/repo" remote add origin https://gitlab.example.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b zadanie "$T/wt" 2>/dev/null
-out=$(bash -c "$zaladuj; glab() { case \"\$*\" in *'-p 1 '*) echo '[{\"state\":\"merged\",\"source_branch\":\"inna\",\"sha\":\"0\",\"iid\":1}]' ;; *) return 1 ;; esac; }
+out=$(bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { case \"\$*\" in *'-p 1 '*) echo '[{\"state\":\"merged\",\"source_branch\":\"inna\",\"sha\":\"0\",\"iid\":1}]' ;; *) return 1 ;; esac; }
     stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
 grep -qxE 'w_toku\|(stan PR nieznany|PR state unknown)' <<<"$out" && ok "4g worktree: awaria strony glab to stan nieznany" || zle "4g worktree: $out"
 
@@ -75,9 +75,22 @@ grep -qxE 'w_toku\|(stan PR nieznany|PR state unknown)' <<<"$out" && ok "4g work
 #     glab rusza raz na serwer, a raport worktree zamiast wiersza na każdy pokazuje jeden z nazwą serwera.
 nowy; for r in a b; do git init -q "$T/$r"; git -C "$T/$r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
     git -C "$T/$r" remote add origin "https://gitlab.example.com/grupa/$r.git"; git -C "$T/$r" worktree add -q -b zadanie-$r "$T/wt-$r" 2>/dev/null; done
-out=$(bash -c "$zaladuj; glab() { echo x >>'$T/glab'; return 1; }; lista_worktree() { printf '%s\\n' '$T/wt-a' '$T/wt-b'; }; raport_worktree" 2>&1)
+out=$(bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { echo x >>'$T/glab'; return 1; }; lista_worktree() { printf '%s\\n' '$T/wt-a' '$T/wt-b'; }; raport_worktree" 2>&1)
 [ "$(wc -l <"$T/glab")" = 1 ] && [ "$(grep -c gitlab.example.com <<<"$out")" = 1 ] && ! grep -q wt-a <<<"$out" &&
     ok "4h worktree: niedostępny GitLab pytany raz, jeden wiersz" || zle "4h worktree: glab $(wc -l <"$T/glab")×: $out"
+
+# 4i. Port 443 serwera nie odpowiada w 3 s: glab nie rusza wcale (bez VPN czekał 44 s, 14.12.2026
+#     „stare wersje” trwały 56 s).
+nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+git -C "$T/repo" remote add origin https://gitlab.example.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b zadanie "$T/wt" 2>/dev/null
+out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; glab() { echo x >>'$T/glab'; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_SERWER\"")
+[ ! -e "$T/glab" ] && [ "$out" = "w_toku|gitlab.example.com" ] && ok "4i worktree: niedostępny port bez glab" || zle "4i worktree: glab $([ -e "$T/glab" ] && echo wołany): $out"
+# 4j. Bez VPN opis bierze stan MR z ostatniego przebiegu z odpowiedzią serwera, ale scalony MR ze
+#     starej listy nie usuwa worktree (14.12.2026: 69 worktree „stan PR nieznany”, dzień wcześniej !N open).
+glowa=$(git -C "$T/wt" rev-parse HEAD)
+bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { [[ \$* == *'-p 1 '* ]] && echo '[{\"state\":\"merged\",\"source_branch\":\"zadanie\",\"sha\":\"$glowa\",\"iid\":7}]' || echo '[]'; }; stan_worktree '$T/wt'" >/dev/null
+out=$(bash -c "$zaladuj; serwer_odpowiada() { return 1; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
+grep -qE "^w_toku\|!7 (scalony|merged) \((stan z|state from) $(date +%d.%m)\)$" <<<"$out" && ok "4j worktree: stan MR z poprzedniego przebiegu bez usuwania" || zle "4j worktree: $out"
 
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")

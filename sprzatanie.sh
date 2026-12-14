@@ -137,7 +137,10 @@ czysc_klucze_i_repo() {
 # Zbędny jest worktree bez zmian, z HEAD równym głowie scalonego PR-a albo z odłączonym HEAD,
 # którego commity są na remote. stan_worktree ustawia WT_REPO, WT_GALAZ, WT_STAN i WT_OPIS,
 # a WT_SERWER, gdy serwer GitLaba nie odpowiedział (bez VPN glab czeka 44 s na każde repo).
+# Listę PR/MR z udanego zapytania zapisuje do stan-pr/, a bez odpowiedzi serwera opis podaje stan z niej.
 declare -A WT_PR=() WT_MILCZY=()
+# serwer_odpowiada SERWER: port 443 przyjmuje połączenie w 3 s; bez VPN adres EMCA nie odpowiada wcale.
+serwer_odpowiada() { timeout 3 bash -c 'exec 3<>"/dev/tcp/$1/443"' _ "$1" 2>/dev/null; }
 lista_worktree() {
     local k d
     for k in "${KATALOGI_PROJEKTOW[@]}"; do
@@ -182,7 +185,7 @@ stan_worktree() {
 # Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu z tą samą głową
 # albo z odłączonym HEAD, którego commity są na remote.
 stan_galezi() {
-    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer kod
+    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer kod lista
     if [ -z "$WT_GALAZ" ]; then
         # Świeży `worktree add --detach` to zwykle początek pracy w innym oknie.
         if [ -n "$(find "$("${g[@]}" rev-parse --path-format=absolute --git-path HEAD)" -mmin -2880)" ]; then
@@ -196,6 +199,8 @@ stan_galezi() {
     fi
     url=$(cd "$WT_REPO" && jako_wlasciciel git remote get-url origin 2>/dev/null)
     serwer=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$url")
+    lista="$KATALOG_LOGOW/stan-pr/${WT_REPO//\//%}"
+    [[ $url != *github.com* ]] && [ -z "${WT_MILCZY[$serwer]+x}" ] && ! serwer_odpowiada "$serwer" && WT_MILCZY[$serwer]=1
     if [ -n "${WT_MILCZY[$serwer]+x}" ]; then
         WT_PR[$WT_REPO]=""
     elif [ -z "${WT_PR[$WT_REPO]+x}" ]; then
@@ -213,13 +218,19 @@ while (i := s.find("[", i)) >= 0:
     for m in lista:
         print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
         fi 2>/dev/null); kod=$?
-        if [ "$kod" -ne 0 ]; then WT_PR[$WT_REPO]=""; [ "$kod" -eq 2 ] && [[ $url != *github.com* ]] && WT_MILCZY[$serwer]=1; fi
+        if [ "$kod" -ne 0 ]; then WT_PR[$WT_REPO]=""; [ "$kod" -eq 2 ] && [[ $url != *github.com* ]] && WT_MILCZY[$serwer]=1
+        else jako_wlasciciel mkdir -p "${lista%/*}"; printf '%s\n' "${WT_PR[$WT_REPO]}" | do_pliku_wlasciciela "$lista"; fi
     fi
     [ -n "${WT_MILCZY[$serwer]+x}" ] && WT_SERWER=$serwer
     wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
     IFS=$'\t' read -r stan _ sha nr <<<"$wiersz"
     if [ -z "${WT_PR[$WT_REPO]}" ]; then
         WT_STAN=w_toku; WT_OPIS=$(t 'PR state unknown')
+        # Stara lista tylko opisuje: scalenie z niej nie usuwa worktree.
+        # Plik leży w ~, więc pod pkexec czyta go właściciel: dowiązanie nie odsłoni pliku roota.
+        [ -n "$WT_SERWER" ] && jako_wlasciciel test -f "$lista" &&
+            IFS=$'\t' read -r stan _ _ nr < <(jako_wlasciciel awk -F'\t' -v b="$WT_GALAZ" '$2 == b' "$lista" | head -1) && [ -n "$stan" ] &&
+            WT_OPIS="$(if [ "$stan" = merged ]; then t '%s merged' "$nr"; else echo "$nr ${stan/opened/open}"; fi) $(t '(state from %s)' "$(jako_wlasciciel date -r "$lista" +%d.%m)")"
     elif [ "$stan" = merged ] && [ "$sha" = "$("${g[@]}" rev-parse HEAD)" ]; then
         WT_STAN=zbedny; WT_OPIS=$(t '%s merged' "$nr")
     elif [ "$stan" = merged ]; then
