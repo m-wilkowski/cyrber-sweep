@@ -1,0 +1,13 @@
+# Przegląd stanu (kroki 4-6) dla konta o UID z nazwy instancji, z dymkiem tylko przy sprawach.
+# Root czyta to, co wymaga sudo, a pliki w ~ zapisuje jako właściciel, tak jak --stan przez pkexec.
+[Unit]
+Description=Sweep status check for UID %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PKEXEC_UID=%i
+ExecStart=@PREFIX@/bin/sweep --timer
+Nice=10
+IOSchedulingClass=idle

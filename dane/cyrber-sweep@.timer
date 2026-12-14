@@ -1,0 +1,10 @@
+# Włączenie: sudo systemctl enable --now cyrber-sweep@$(id -u).timer
+[Unit]
+Description=Daily Sweep status check for UID %i
+
+[Timer]
+OnCalendar=*-*-* 09:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

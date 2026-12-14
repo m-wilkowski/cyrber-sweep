@@ -52,6 +52,7 @@ sweep
 | `--network`, `--siec` | network diagnostics only, no sudo |
 | `--no-speed`, `--bez-predkosci` | skips the speed test (about 70 MB of traffic) |
 | `--skip=STEPS`, `--pomin=` | skips steps 1-3 named after a comma: `system`, `tools`, `cleanup` |
+| `--timer` | `--status --no-speed` for the daily timer, which does not start on battery below `BATERIA_MIN` |
 | `--quarantine`, `--kwarantanna` | lists what hygiene put aside and when it will be deleted |
 | `--restore`, `--przywroc ~/PATH` | restores an item from quarantine |
 | `--config` | prints the configuration values the run will use |
@@ -60,6 +61,8 @@ sweep
 English and Polish option names work in both interface languages.
 
 As root, Sweep runs only `--stan` (for example `pkexec sweep --stan`) and refuses the full pass and `--przywroc`, because step 2 runs programs from your home directory. It also refuses to run when anyone other than root can modify its code or a directory above it.
+
+To get a daily status check, run `sudo systemctl enable --now cyrber-sweep@$(id -u).timer`. The system timer runs `sweep --timer` as root at 9:30, or right after boot when the computer was off at that time. The run covers steps 4-6 without the speed test, writes its log to your log directory and shows a notification only when it finds something. Updates and cleanup stay manual.
 
 ## Steps
 

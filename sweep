@@ -41,7 +41,7 @@ fi
 
 pomoc() {
     t 'Usage: sweep [-y|--yes] [--all] [--offline] [--status] [--network] [--no-speed] [--skip=STEPS]
-       sweep --quarantine | --restore ~/PATH | --config | --report
+       sweep --timer | --quarantine | --restore ~/PATH | --config | --report
   -y, --yes         dnf and fwupdmgr do not ask for confirmation
   --all             updates tools even when they were checked within the last day
   --offline         dnf packages are installed on reboot (sudo dnf offline reboot), not in the live session
@@ -49,6 +49,8 @@ pomoc() {
   --network         only network diagnostics, without sudo
   --no-speed        no speed test (about 70 MB of traffic)
   --skip=STEPS      skips steps 1-3 named after a comma: system, tools, cleanup
+  --timer           --status --no-speed, not on battery below BATERIA_MIN; the daily timer runs it:
+                    sudo systemctl enable --now cyrber-sweep@$(id -u).timer
   --quarantine      what hygiene set aside (leftovers of programs, old copies) and when it goes away
   --restore PATH    puts an item from quarantine back in place
   --config          values used from ~/.config/cyrber-sweep/config or the defaults
@@ -71,6 +73,7 @@ TYLKO_SIEC=0
 TYLKO_KONFIGURACJA=0
 TYLKO_RAPORT=0
 BEZ_PREDKOSCI=0
+Z_TIMERA=0
 # Polskie opcje i ich angielskie odpowiedniki działają w obu językach.
 for arg in "$@"; do
     case $arg in
@@ -80,6 +83,7 @@ for arg in "$@"; do
         --stan|--status)             TYLKO_STAN=1 ;;
         --siec|--network)            TYLKO_SIEC=1 ;;
         --bez-predkosci|--no-speed)  BEZ_PREDKOSCI=1 ;;
+        --timer)                     Z_TIMERA=1 TYLKO_STAN=1 BEZ_PREDKOSCI=1 ;;
         --config)                    TYLKO_KONFIGURACJA=1 ;;
         --raport|--report)           TYLKO_RAPORT=1 ;;
         --pomin=*|--skip=*)          dodaj_pominiete "${arg#*=}" ||
@@ -141,6 +145,11 @@ export UV_SYSTEM_CERTS=1
 . "$MODULY/ai.sh"
 wczytaj_konfiguracje || exit 2
 [ "$TYLKO_KONFIGURACJA" -eq 1 ] && { pokaz_konfiguracje; exit 0; }
+# Timer nie budzi dysków i sieci na baterii; dymek o sprawach poczeka do przebiegu na zasilaczu.
+if [ "$Z_TIMERA" -eq 1 ] && bateria_ponizej_minimum; then
+    echo "sweep: $(t 'battery %s%% without a charger, the timer run is skipped' "$BATERIA")"
+    exit 0
+fi
 
 # Kwarantanna: bez sudo, bez logu przebiegu.
 case ${TRYB_KWARANTANNY:-} in

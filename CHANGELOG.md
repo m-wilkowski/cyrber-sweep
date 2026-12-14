@@ -1,5 +1,9 @@
 # Zmiany
 
+## Nieopublikowane
+
+- Codzienny przegląd stanu z systemowego timera: po `sudo systemctl enable --now cyrber-sweep@$(id -u).timer` Sweep o 9:30 (albo zaraz po włączeniu komputera) sprawdza kroki 4-6 bez testu prędkości i pokazuje dymek tylko wtedy, gdy znajdzie sprawy. Na baterii poniżej `BATERIA_MIN` bez zasilacza przebieg z timera nie startuje.
+
 ## 0.2.0 (14.12.2026)
 
 - Program nazywa się teraz Sweep i ma nowe logo w podsumowaniu, a pakiet, polecenie `sweep` i katalogi konfiguracji zostają bez zmian.

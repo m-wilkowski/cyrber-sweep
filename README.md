@@ -52,6 +52,7 @@ sweep
 | `--siec`, `--network` | tylko diagnostyka sieci, bez sudo |
 | `--bez-predkosci`, `--no-speed` | bez testu prędkości (ok. 70 MB ruchu) |
 | `--pomin=KROKI`, `--skip=` | pomija kroki 1-3 podane po przecinku: `system`, `narzedzia`, `sprzatanie` |
+| `--timer` | `--stan --bez-predkosci` dla codziennego timera, który nie startuje na baterii poniżej `BATERIA_MIN` |
 | `--kwarantanna`, `--quarantine` | lista tego, co higiena odłożyła, z datą usunięcia |
 | `--przywroc`, `--restore ~/ŚCIEŻKA` | przywraca pozycję z kwarantanny na miejsce |
 | `--config` | wypisuje wartości konfiguracji, których użyje przebieg |
@@ -60,6 +61,8 @@ sweep
 Polskie i angielskie nazwy opcji działają w obu językach interfejsu.
 
 Jako root Sweep wykonuje tylko `--stan` (np. `pkexec sweep --stan`), a pełnego przebiegu i `--przywroc` odmawia, bo krok 2 uruchamia programy z katalogu domowego. Odmawia też pracy, gdy jego kod albo któryś katalog nad nim może zmienić ktoś inny niż root.
+
+Codzienny przegląd stanu włączasz poleceniem `sudo systemctl enable --now cyrber-sweep@$(id -u).timer`. Systemowy timer uruchamia jako root `sweep --timer` o 9:30, a gdy komputer był wtedy wyłączony, zaraz po jego włączeniu. Przebieg robi kroki 4-6 bez testu prędkości, log zapisuje do Twojego katalogu logów, a dymek pokazuje tylko wtedy, gdy znajdzie sprawy. Aktualizacje i sprzątanie zostają ręczne.
 
 ## Kroki przebiegu
 
