@@ -2,15 +2,32 @@
 # Moduł wczytywany przez sweep; sam niczego nie uruchamia.
 # shellcheck shell=bash
 
+# W planie (sweep --plan) krok 3 niczego nie usuwa: funkcje opisują, co usunęłyby, a rozmiar
+# dolicza do PLAN_BAJTY. Polecenia bez próby na sucho trafiają do NIE_W_PLANIE.
+PLAN_BAJTY=0
+dolicz() { PLAN_BAJTY=$((PLAN_BAJTY + $(du -sbc -- "$@" 2>/dev/null | tail -1 | cut -f1) + 0)); }
+
+# usun_pliki KATALOG WARUNEK...: usuwa pliki z `find KATALOG -type f WARUNEK...` (w planie tylko je
+# liczy) i wypisuje „liczba bajty”; PRZEZ_SUDO=sudo dla katalogów roota.
+usun_pliki() {
+    local katalog=$1 akcja=(-delete)
+    shift
+    [ "${PLAN:-0}" -eq 1 ] && akcja=()
+    ${PRZEZ_SUDO:-} find "$katalog" -type f "$@" -printf '%s\n' "${akcja[@]}" 2>/dev/null | awk '{ n++; s += $1 } END { print n + 0, s + 0 }'
+}
+
 # Stare wpisy npx (MCP i jednorazowe narzędzia). Pomija te, z których działa jakiś proces.
 czysc_npx() {
     local katalog="$HOME/.npm/_npx" wpis
     [ -d "$katalog" ] || return 0
-    find "$katalog" -mindepth 1 -maxdepth 1 -type d -mtime +30 -print0 |
-        while IFS= read -r -d '' wpis; do
-            pgrep -f -- "$wpis" >/dev/null && continue
+    while IFS= read -r -d '' wpis; do
+        pgrep -f -- "$wpis" >/dev/null && continue
+        if [ "${PLAN:-0}" -eq 1 ]; then
+            dolicz "$wpis" && echo "   $(t 'to remove: %s' "$(basename "$wpis")")"
+        else
             rm -rf -- "$wpis" && echo "   $(t 'removed %s' "$(basename "$wpis")")"
-        done
+        fi
+    done < <(find "$katalog" -mindepth 1 -maxdepth 1 -type d -mtime +30 -print0)
 }
 
 # Anonimowe wolumeny Dockera po testach: postgres, pgvector, redis i splunk deklarują VOLUME, więc
@@ -47,7 +64,7 @@ czysc_docker() {
         fi
         bajty=$(sudo -n du -sb "$sciezka" 2>/dev/null | cut -f1)
         # rm odmawia, gdy w międzyczasie ktoś podpiął wolumen; wtedy po prostu zostaje.
-        if docker volume rm "$v" >/dev/null 2>&1; then
+        if [ "${PLAN:-0}" -eq 1 ] || docker volume rm "$v" >/dev/null 2>&1; then
             usuniete=$((usuniete + 1))
             DOCKER_ZWOLNIONE=$((DOCKER_ZWOLNIONE + ${bajty:-0}))
         fi
@@ -56,6 +73,11 @@ czysc_docker() {
     if [ "$usuniete" -gt 0 ]; then wolumeny=$(t 'removed %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")"); else wolumeny=$(t none); fi
     [ "$zostaly" -gt 0 ] && wolumeny+=$(t ', %s younger ones stay' "$zostaly")
     zapisz "   $(t 'anonymous volumes older than %s days: %s' "$DOCKER_WOLUMEN_DNI" "$wolumeny")"
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        PLAN_BAJTY=$((PLAN_BAJTY + DOCKER_ZWOLNIONE))
+        NIE_W_PLANIE+=("docker builder prune")
+        return 0
+    fi
     cache=$(t 'build cache older than %s days:' "$DOCKER_CACHE_DNI")
     # Cache budowania nieużywany od miesiąca; świeże warstwy zostają, więc kolejny build nie zwalnia.
     docker builder prune -f --filter "until=$((DOCKER_CACHE_DNI * 24))h" 2>/dev/null |
@@ -96,6 +118,12 @@ for wersje in naj.values():
         print(klucz)
 ' 2>/dev/null)
     [ -n "$stare" ] || return 0
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        # shellcheck disable=SC2046
+        dolicz $(sed "s|^|$HOME/.local/share/uv/python/|" <<<"$stare")
+        pozycja "✕" "$(t 'Python from uv')" "$(t 'old patch releases: %s' "${stare//$'\n'/ }")"
+        return 0
+    fi
     # shellcheck disable=SC2086
     uv python uninstall $stare >/dev/null 2>&1 && pozycja "✕" "$(t 'Python from uv')" "$(t 'old patch releases: %s' "${stare//$'\n'/ }")" ||
         blad "uv python uninstall $stare"
@@ -103,10 +131,17 @@ for wersje in naj.values():
 
 # Kopie modułów sweep sprzed zmian: zostaje 5 najnowszych.
 czysc_kopie_sweep() {
-    local katalog="$HOME/.local/share/cyrber-sweep/kopie" ile
+    local katalog="$HOME/.local/share/cyrber-sweep/kopie" stare stare_pliki ile
     [ -d "$katalog" ] || return 0
     # shellcheck disable=SC2012
-    ile=$(ls -1t "$katalog"/moduly-*.tgz 2>/dev/null | tail -n +6 | tee >(xargs -r -d '\n' rm -f --) | grep -c .)
+    stare=$(ls -1t "$katalog"/moduly-*.tgz 2>/dev/null | tail -n +6)
+    [ -n "$stare" ] || return 0
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        mapfile -t stare_pliki <<<"$stare"; dolicz "${stare_pliki[@]}"
+    else
+        xargs -r -d '\n' rm -f -- <<<"$stare"
+    fi
+    ile=$(grep -c . <<<"$stare")
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'sweep copies')" "$(tn "$ile" '%d oldest copy, 5 stay' '%d oldest copies, 5 stay' "$ile")"
     return 0
 }
@@ -119,13 +154,13 @@ czysc_klucze_i_repo() {
     local wpis
     if [ ${#STARE_KLUCZE[@]} -gt 0 ]; then
         # rpm 6: `rpm -e gpg-pubkey-…` działa, ale jest przestarzałe; rpmkeys bierze sam identyfikator.
-        sudo rpmkeys --delete "${STARE_KLUCZE[@]#gpg-pubkey-}" 2>/dev/null &&
+        { [ "${PLAN:-0}" -eq 1 ] || sudo rpmkeys --delete "${STARE_KLUCZE[@]#gpg-pubkey-}" 2>/dev/null; } &&
             pozycja "✕" "$(t 'GPG keys')" "$(tn ${#STARE_KLUCZE[@]} '%d key without a repository' '%d keys without a repository' ${#STARE_KLUCZE[@]})" || blad "rpmkeys --delete ${STARE_KLUCZE[*]#gpg-pubkey-}"
     fi
     for wpis in "${STARE_REPO[@]}"; do
         case $wpis in
-            /etc/yum.repos.d/*.repo) sudo rm -f -- "$wpis" && pozycja "✕" "${wpis##*/}" "$(t 'disabled repository without packages')" ;;
-            /opt/*/) sudo rmdir -- "$wpis" 2>/dev/null && pozycja "✕" "${wpis%/}" "$(t 'empty directory')" ;;
+            /etc/yum.repos.d/*.repo) { [ "${PLAN:-0}" -eq 1 ] || sudo rm -f -- "$wpis"; } && pozycja "✕" "${wpis##*/}" "$(t 'disabled repository without packages')" ;;
+            /opt/*/) { [ "${PLAN:-0}" -eq 1 ] || sudo rmdir -- "$wpis" 2>/dev/null; } && pozycja "✕" "${wpis%/}" "$(t 'empty directory')" ;;
         esac
     done
     return 0
@@ -261,7 +296,11 @@ czysc_worktree() {
         [ "$WT_STAN" = zbedny ] || continue
         grep -q -e "^$wt\$" -e "^$wt/" <<<"$zajete" && continue
         rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
-        if git -C "$WT_REPO" worktree remove --force "$wt" 2>>"$LOG"; then
+        if [ "${PLAN:-0}" -eq 1 ]; then
+            PLAN_BAJTY=$((PLAN_BAJTY + ${rozmiar:-0}))
+            echo "      ${wt/#$HOME/\~} ($WT_OPIS)" >>"$LOG"
+            ile=$((ile + 1)); bajty=$((bajty + ${rozmiar:-0}))
+        elif git -C "$WT_REPO" worktree remove --force "$wt" 2>>"$LOG"; then
             [ -n "$WT_GALAZ" ] && git -C "$WT_REPO" branch -D "$WT_GALAZ" >/dev/null 2>&1
             echo "      ${wt/#$HOME/\~} ($WT_OPIS)" >>"$LOG"
             ile=$((ile + 1)); bajty=$((bajty + ${rozmiar:-0}))
@@ -302,6 +341,8 @@ rozmiar_sprzatanych() {
 usun_nieuzywane_flatpaki() {
     local flatpaki ile
     command -v flatpak >/dev/null || return 0
+    # flatpak nie ma próby na sucho dla nieużywanych środowisk.
+    [ "${PLAN:-0}" -eq 1 ] && { NIE_W_PLANIE+=("flatpak uninstall --unused"); return 0; }
     pokaz "-- flatpak uninstall --unused"
     flatpaki=$(flatpak list --columns=ref 2>/dev/null | grep -c .)
     flatpak uninstall --unused -y || blad "flatpak uninstall --unused"
@@ -310,17 +351,22 @@ usun_nieuzywane_flatpaki() {
 }
 
 sprzatanie() {
-    local przed po zysk pliki_przed pliki_po transakcja zmiany dziennik ile rozmiary CZASY=() t
+    local przed po zysk pliki_przed pliki_po transakcja zmiany dziennik ile bajty rozmiary CZASY=() t
     t=$EPOCHREALTIME
     przed=$(wolne_miejsce)
     pliki_przed=$(rozmiar_sprzatanych)
     rozmiary=$(( ${EPOCHREALTIME//[.,]/} - ${t//[.,]/} ))
     t=$EPOCHREALTIME
     # Wynik dnf i flatpaka widać tylko na ekranie, więc do logu idzie lista usuniętych pakietów.
+    NIE_W_PLANIE=()
     pokaz "-- dnf autoremove"
     transakcja=$(ostatnia_transakcja_dnf)
-    sudo dnf autoremove "${TAK[@]}" || blad "dnf autoremove"
-    if [ "$(ostatnia_transakcja_dnf)" != "$transakcja" ]; then
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        # dnf przerywa transakcję kodem 1 i sam podaje zwalniane miejsce.
+        sudo dnf autoremove --assumeno
+    elif ! sudo dnf autoremove "${TAK[@]}"; then
+        blad "dnf autoremove"
+    elif [ "$(ostatnia_transakcja_dnf)" != "$transakcja" ]; then
         zmiany=$(dnf history info "$(ostatnia_transakcja_dnf)" 2>/dev/null | awk '$1 == "Remove" {print "      " $2}')
         pozycja "✕" "dnf autoremove" "$(tn "$(grep -c . <<<"$zmiany")" '%d package without dependents' '%d packages without dependents' "$(grep -c . <<<"$zmiany")")"
         echo "$zmiany" >>"$LOG"
@@ -334,15 +380,21 @@ sprzatanie() {
     odmierz "$(t snapshot)" "$t"; t=$EPOCHREALTIME
 
     pokaz "-- $(t 'system journal, crash dumps and thumbnails older than 2 weeks')"
-    dziennik=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
-    sudo journalctl --vacuum-time=2weeks -q 2>/dev/null
-    po=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
-    dziennik=$(( ${dziennik:-0} - ${po:-0} ))
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        # --vacuum-time usuwa archiwalne pliki dziennika, których wpisy są starsze niż 2 tygodnie.
+        read -r _ dziennik < <(PRZEZ_SUDO=sudo usun_pliki /var/log/journal -name '*@*.journal*' -mtime +14)
+        PLAN_BAJTY=$((PLAN_BAJTY + dziennik))
+    else
+        dziennik=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
+        sudo journalctl --vacuum-time=2weeks -q 2>/dev/null
+        po=$(sudo -n du -sb /var/log/journal 2>/dev/null | cut -f1)
+        dziennik=$(( ${dziennik:-0} - ${po:-0} ))
+    fi
     if [ "$dziennik" -ge 1048576 ]; then pozycja "✕" "$(t 'system journal')" "$(t '%s older than 2 weeks' "$(czytelnie "$dziennik")")"; else pozycja "✓" "$(t 'system journal')" "$(t 'nothing older than 2 weeks')"; fi
-    ile=$(sudo find /var/lib/systemd/coredump -type f -mtime +14 -print -delete 2>/dev/null | grep -c .)
+    read -r ile bajty < <(PRZEZ_SUDO=sudo usun_pliki /var/lib/systemd/coredump -mtime +14); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'crash dumps')" "$(tn "$ile" '%d file older than 2 weeks' '%d files older than 2 weeks' "$ile")"
     # Miniatury nieoglądane od miesiąca; świeże zostają, żeby Nautilus nie generował ich od nowa.
-    ile=$(find "$HOME/.cache/thumbnails" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
+    read -r ile bajty < <(usun_pliki "$HOME/.cache/thumbnails" -atime +30); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t thumbnails)" "$(tn "$ile" '%d file not viewed for 30 days' '%d files not viewed for 30 days' "$ile")"
     odmierz "$(t journal)" "$t"; t=$EPOCHREALTIME
     cicho uv uv cache prune
@@ -353,11 +405,15 @@ sprzatanie() {
     pokaz "-- npx: $(t 'entries older than 30 days')"
     czysc_npx
     # pip nie ma przycinania po wieku; wheel nieużyty od miesiąca pobierze się w razie potrzeby.
-    ile=$(find "$HOME/.cache/pip" -type f -atime +30 -print -delete 2>/dev/null | grep -c .)
+    read -r ile bajty < <(usun_pliki "$HOME/.cache/pip" -atime +30); PLAN_BAJTY=$((PLAN_BAJTY + bajty))
     [ "$ile" -gt 0 ] && pozycja "✕" "$(t 'pip cache')" "$(tn "$ile" '%d file unused for 30 days' '%d files unused for 30 days' "$ile")"
     odmierz "$(t caches)" "$t"; t=$EPOCHREALTIME
     pokaz "-- $(t 'old program versions')"
-    wtyczki hak_wtyczki wtyczka_sprzatanie
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        wtyczki eval 'declare -F wtyczka_sprzatanie >/dev/null && NIE_W_PLANIE+=("$NAZWA")'
+    else
+        wtyczki hak_wtyczki wtyczka_sprzatanie
+    fi
     czysc_pythony_uv
     czysc_kopie_sweep
     czysc_klucze_i_repo
@@ -376,6 +432,11 @@ sprzatanie() {
     pokaz "-- Docker: $(t 'anonymous volumes after tests and old build cache')"
     czysc_docker
     odmierz docker "$t"; t=$EPOCHREALTIME
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        [ ${#NIE_W_PLANIE[@]} -gt 0 ] && pokaz "-- $(t 'not in the plan: %s' "$(printf '%s, ' "${NIE_W_PLANIE[@]}" | sed 's/, $//')")"
+        wynik ok Sprzątanie "$(t 'about %s to free, without packages' "$(czytelnie "$PLAN_BAJTY")")"
+        return 0
+    fi
 
     po=$(wolne_miejsce)
     # Wolumeny Dockera leżą poza katalogami z rozmiar_sprzatanych, więc liczymy je osobno.

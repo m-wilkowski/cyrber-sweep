@@ -26,8 +26,12 @@ do_kwarantanny() {
     wzgledna=${zrodlo#"$HOME"/}
     cel="$KWARANTANNA/$(date +%F)/$wzgledna"
     rozmiar=$(du -sb "$zrodlo" 2>/dev/null | cut -f1)
-    mkdir -p "$(dirname "$cel")" && mv -- "$zrodlo" "$cel" || return 1
-    printf '%s\t%s\t%s\t%s\n' "$(date +%F)" "$wzgledna" "${rozmiar:-0}" "$powod" >>"$KWARANTANNA/spis.tsv"
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        PLAN_BAJTY=$((PLAN_BAJTY + ${rozmiar:-0}))
+    else
+        mkdir -p "$(dirname "$cel")" && mv -- "$zrodlo" "$cel" || return 1
+        printf '%s\t%s\t%s\t%s\n' "$(date +%F)" "$wzgledna" "${rozmiar:-0}" "$powod" >>"$KWARANTANNA/spis.tsv"
+    fi
     HIGIENA_BAJTY=$((HIGIENA_BAJTY + ${rozmiar:-0}))
     HIGIENA_KWARANTANNA=$((HIGIENA_KWARANTANNA + 1))
     pozycja "↷" "~/$wzgledna" "$(czytelnie "${rozmiar:-0}") · $powod"
@@ -108,7 +112,7 @@ czysc_pozostalosci() {
     done
     # 4. Wiszące linki w katalogach programów i skrótów: cel zniknął, link niczego nie uruchomi.
     while IFS= read -r sciezka; do
-        rm -f -- "$sciezka" && pozycja "✕" "${sciezka/#$HOME/\~}" "$(t 'link to %s' "$(readlink "$sciezka" 2>/dev/null || t 'a missing file')")"
+        { [ "${PLAN:-0}" -eq 1 ] || rm -f -- "$sciezka"; } && pozycja "✕" "${sciezka/#$HOME/\~}" "$(t 'link to %s' "$(readlink "$sciezka" 2>/dev/null || t 'a missing file')")"
     done < <(find "$HOME/.local/bin" "$HOME/bin" "$HOME/.local/share/applications" "$HOME/.config/autostart" "$HOME" \
         -maxdepth 1 -xtype l 2>/dev/null)
     oproznij_kwarantanne
@@ -124,6 +128,7 @@ oproznij_kwarantanne() {
     for d in "$KWARANTANNA"/20*/; do
         [ -d "$d" ] || continue
         [ "$(date -d "$(basename "$d")" +%s 2>/dev/null || echo 0)" -lt "$(date -d "-$KWARANTANNA_DNI days" +%s)" ] || continue
+        if [ "${PLAN:-0}" -eq 1 ]; then dolicz "$d"; ile=$((ile + 1)); continue; fi
         rm -rf -- "$d" && ile=$((ile + 1))
         sed -i "/^$(basename "$d")\t/d" "$KWARANTANNA/spis.tsv"
     done

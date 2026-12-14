@@ -1,7 +1,8 @@
 #!/bin/bash
-# sweep --plan (--dry-run): pokazuje, co zrobiłyby kroki 1 i 2, i niczego nie zmienia. Atrapy sudo,
-# dnf, flatpak, fwupdmgr, snapper, curl i narzędzi z kroku 2 zapisują każde wywołanie, a test
-# sprawdza, że żadne nie zmienia systemu, wtyczka nic nie aktualizuje, a cache zostaje bez zmian.
+# sweep --plan (--dry-run): pokazuje, co zrobiłyby kroki 1-3, i niczego nie zmienia. Atrapy sudo,
+# dnf, flatpak, fwupdmgr, snapper, curl, journalctl, rpmkeys, docker i narzędzi z kroku 2 zapisują
+# każde wywołanie, a test sprawdza, że żadne nie zmienia systemu, wtyczka nic nie aktualizuje ani nie
+# sprząta, a pliki w katalogu domowym zostają tam, gdzie były.
 L=$(cd "$(dirname "$0")/.." && pwd); S=$(mktemp -d -t sweep-test.XXXXXX); trap 'rm -rf "$S"' EXIT; wynik=0
 . "$L/testy/jezyk.sh"
 export XDG_CONFIG_HOME="$S/config"
@@ -14,7 +15,7 @@ atrapa dnf 'case "$*" in
     *--assumeno*) printf "Upgrading:\n kernel x86_64 7.3.9 updates 100 MiB\nOperation aborted by the user.\n"; exit 1 ;;
     *check-upgrade*) printf "kernel.x86_64 7.3.9 updates\nglibc.x86_64 2.43-2 updates\n"; exit 100 ;;
 esac'
-atrapa flatpak '[ "$1" = remote-ls ] && echo org.example.App'
+atrapa flatpak '[ "$1" = remote-ls ] && echo org.example.App; exit 0'
 atrapa fwupdmgr '[ "$1" = get-updates ] && { echo "Laptop BIOS: 1.0 → 2.0"; exit 0; }'
 atrapa snapper ''
 # GitHub podaje nowszy gitleaks; inne adresy (metalink Fedory) nie odpowiadają.
@@ -28,7 +29,7 @@ atrapa uv 'case "$*" in
 esac'
 atrapa rustup '[ "$1" = check ] && echo "stable-x86_64-unknown-linux-gnu - Update available : 1.99.0 (a 2026-10-01) -> 1.100.0 (b 2026-11-25)"'
 atrapa npm '[ "$1" = outdated ] && echo "{\"eslint\": {\"current\": \"8.0.0\", \"latest\": \"9.0.0\"}}"'
-for p in cargo pip pip3 bun; do atrapa "$p" ''; done
+for p in cargo pip pip3 bun journalctl rpmkeys docker cargo-cache; do atrapa "$p" ''; done
 mkdir -p "$S/dom/.npm-global/lib/node_modules/eslint" "$S/dom/.local/bin"
 printf '#!/bin/sh\necho "gitleaks version 8.0.0"\n' >"$S/dom/.local/bin/gitleaks"; chmod +x "$S/dom/.local/bin/gitleaks"
 export PATH="$A:$PATH"
@@ -39,9 +40,18 @@ NAZWA=prog
 wtyczka_wersje() { echo "1.0 2.0"; }
 wtyczka_aktualizuj() { touch "$S/wtyczka-zaktualizowala"; }
 wtyczka_narzedzia() { touch "$S/wtyczka-narzedzia"; }
+wtyczka_sprzatanie() { touch "$S/wtyczka-sprzatanie"; }
 EOF
-touch -d '200 days ago' "$S/dom/.cache/stare" "$XDG_CACHE_HOME/pip"
-cache() { find "$S/dom/.cache" "$XDG_CACHE_HOME" -printf '%p %s %T@\n' | sort; }
+# Krok 3 usunąłby albo przeniósł do kwarantanny: stary wpis npx, plik cache pip, sierotę po programie,
+# kopię .bak, martwy link i dwie najstarsze z siedmiu kopii sweep.
+mkdir -p "$S/dom/.npm/_npx/stary" "$S/dom/.cache/pip" "$S/dom/.zapomniany-program" "$S/dom/.config/prog" \
+    "$S/dom/.local/share/cyrber-sweep/kopie"
+head -c 3000 /dev/zero >"$S/dom/.zapomniany-program/dane"; head -c 2000 /dev/zero >"$S/dom/.cache/pip/stary.whl"
+echo x >"$S/dom/.config/prog/ustawienia.bak"; ln -s "$S/brak" "$S/dom/.local/bin/martwy"
+for i in 1 2 3 4 5 6 7; do touch -d "$i days ago" "$S/dom/.local/share/cyrber-sweep/kopie/moduly-$i.tgz"; done
+touch -d '200 days ago' "$S/dom/.cache/stare" "$XDG_CACHE_HOME/pip" "$S/dom/.npm/_npx/stary" "$S/dom/.cache/pip/stary.whl" \
+    "$S/dom/.zapomniany-program/dane" "$S/dom/.zapomniany-program" "$S/dom/.config/prog/ustawienia.bak"
+cache() { find "$S/dom" "$XDG_CACHE_HOME" -path "$S/dom/.local/state" -prune -o -printf '%p %s %T@ %l\n' | sort; }
 przed=$(cache)
 mkdir -p "$XDG_STATE_HOME/cyrber-sweep"; printf 'Restart\tnowe jądro\tsystemctl reboot\n' >"$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv"
 
@@ -49,9 +59,11 @@ for opcja in --plan --dry-run; do
     : >"$W"
     out=$(HOME="$S/dom" bash "$L/sweep" "$opcja" 2>&1 </dev/null)
     # P1. Żadne wywołanie nie zmienia systemu: bez migawki, instalacji, aktualizacji i pobierania.
-    zmiany=$(grep -E '^snapper .*create|^dnf (.* )?(upgrade|install|remove|autoremove|distro-sync|offline)( |$)|^flatpak (update|install|uninstall)|^fwupdmgr (update|install|upgrade)|^npm (install|update|i) |^cargo install [^-]|^cargo install --locked|^uv (self update|tool upgrade|tool install|python upgrade|python install)|^rustup (update|self|toolchain)|^pip3? |^bun |^curl .* -o ' "$W" |
+    zmiany=$(grep -E '^snapper .*create|^dnf (.* )?(upgrade|install|remove|autoremove|distro-sync|offline)( |$)|^flatpak (update|install|uninstall)|^fwupdmgr (update|install|upgrade)|^npm (install|update|i) |^cargo install [^-]|^cargo install --locked|^uv (self update|tool upgrade|tool install|python upgrade|python install)|^rustup (update|self|toolchain (install|uninstall))|^pip3? |^bun |^curl .* -o ' "$W" |
         grep -v -- '--assumeno\|--dry-run')
+    zmiany=$(printf '%s\n' "$zmiany" "$(grep -E '^journalctl .*vacuum|^rpmkeys --delete|^docker (volume rm|builder prune)|^cargo-cache ' "$W")" | grep .)
     grep -q -- '--assumeno' "$W" && [ -z "$zmiany" ] && [ ! -e "$S/wtyczka-zaktualizowala" ] && [ ! -e "$S/wtyczka-narzedzia" ] &&
+        [ ! -e "$S/wtyczka-sprzatanie" ] &&
         [ "$(cache)" = "$przed" ] && [ ! -e "$XDG_STATE_HOME/cyrber-sweep/narzedzia.ostatnio" ] &&
         ok "P1 $opcja bez zmian w systemie" || zle "P1 $opcja: $zmiany $(ls "$S"/wtyczka-* 2>/dev/null)"
     # P2. Plan pokazuje pakiety dnf, flatpaki, firmware i wtyczkę z nowszą wersją.
@@ -64,6 +76,15 @@ for opcja in --plan --dry-run; do
         grep -q 'npm .*eslint@9.0.0' <<<"$out" && grep -q 'gitleaks .*8.0.0 → 8.1.0' <<<"$out" &&
         grep -q 'poza planem: .*uv python' <<<"$out" && grep -q 'poza planem: .*prog' <<<"$out" && ! grep -q 'Jeszcze poza planem' <<<"$(sed -n '/━━ Narzędzia/,/━━ Sprzątanie/p' <<<"$out")" &&
         ok "P5 $opcja plan kroku 2" || zle "P5 $opcja: $(sed -n '/━━ Narzędzia/,/━━ Sprzątanie/p' <<<"$out")"
+    # P6. Plan kroku 3: dnf autoremove na sucho, lista tego, co zniknęłoby albo poszło do kwarantanny,
+    #     rozmiar do zwolnienia i to, czego nie da się sprawdzić na sucho.
+    krok3=$(sed -n '/━━ Sprzątanie/,/━━ Podsumowanie/p' <<<"$out")
+    grep -q 'dnf autoremove .*--assumeno' "$W" && grep -q 'do usunięcia: stary' <<<"$krok3" && grep -q 'cache pip.*1 plik nieużywany ' <<<"$krok3" &&
+        grep -q '↷ ~/.zapomniany-program' <<<"$krok3" && grep -q '↷ ~/.config/prog/ustawienia.bak' <<<"$krok3" &&
+        grep -q '↷ ~/.cache/stare' <<<"$krok3" && grep -q '✕ ~/.local/bin/martwy' <<<"$krok3" && grep -q 'kopie sweep.*2 najstarsze' <<<"$krok3" &&
+        grep -q 'poza planem: .*flatpak uninstall --unused.*prog' <<<"$krok3" && ! grep -q 'Jeszcze poza planem' <<<"$krok3" &&
+        grep -q 'Sprzątanie .*do zwolnienia' <<<"$out" && [ ! -d "$S/dom/.local/share/cyrber-sweep/kwarantanna" ] &&
+        ok "P6 $opcja plan kroku 3" || zle "P6 $opcja: $krok3 $(grep Sprzątanie <<<"$out")"
     # P3. Kroki 4-6 nie biegną, a okno spraw zostaje przy ostatnim prawdziwym przebiegu.
     grep -q '━━ System' <<<"$out" && ! grep -q '━━ Kontrola' <<<"$out" && grep -q '· plan$' <<<"$out" && grep -q 'nowe jądro' "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv" &&
         ok "P3 $opcja bez kroków 4-6 i bez nowych spraw" || zle "P3 $opcja: $(cat "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv") $out"
