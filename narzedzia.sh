@@ -24,6 +24,7 @@ aktualizuj() {
         "uv tool upgrade --all") opis="uv tool" ;; "uv python upgrade") opis="uv python" ;;
         "rustup update"*) opis="rust stable" ;; *) opis=$narzedzie ;;
     esac
+    if [ "${PLAN:-0}" -eq 1 ]; then plan_narzedzia "$opis" "$@"; return 0; fi
     przed=$(stan_narzedzia "$@")
     echo "-- $*" >>"$LOG"
     "$@" </dev/null >>"$LOG" 2>&1 || { blad "$(t '%s (details in the log)' "$*")"; return 0; }
@@ -36,6 +37,37 @@ aktualizuj() {
         diff <(echo "$przed") <(echo "$po") | grep '^[<>]' >>"$LOG"
         pozycja "↑" "$opis" "$(t '%s changed, list in the log' "$(diff <(echo "$przed") <(echo "$po") | grep -c '^>')")"
     fi
+}
+# plan_narzedzia OPIS POLECENIE...: --plan pyta o nowsze wersje bez instalacji tam, gdzie narzędzie
+# to umie. bun i uv python nie mają próby na sucho, więc trafiają do NIE_W_PLANIE, a `rustup check`
+# obejmuje też samego rustupa.
+NIE_W_PLANIE=()
+plan_narzedzia() {
+    local opis=$1 wersje wiersz nazwa obecna najnowsza
+    shift
+    case "$*" in
+        "uv self update")
+            wersje=$(uv self update --dry-run </dev/null 2>&1) || { blad "uv self update --dry-run"; return 0; }
+            read -r obecna najnowsza <<<"$(grep -oE '[0-9]+(\.[0-9]+)+' <<<"$wersje" | paste -sd' ')"
+            if [ -n "$najnowsza" ]; then pozycja "↑" "$opis" "$obecna → $najnowsza"; else NARZEDZIA_BEZ_ZMIAN+=("$opis"); fi ;;
+        "uv tool upgrade --all")
+            wersje=$(uv tool list --outdated </dev/null 2>/dev/null) || { blad "uv tool list --outdated"; return 0; }
+            grep -q '\[latest: ' <<<"$wersje" || NARZEDZIA_BEZ_ZMIAN+=("$opis")
+            while read -r nazwa obecna _ najnowsza; do
+                pozycja "↑" "$nazwa" "${obecna#v} → ${najnowsza%]}"
+            done < <(grep '\[latest: ' <<<"$wersje") ;;
+        "rustup self update") ;;
+        "rustup update"*)
+            wersje=$(rustup check </dev/null 2>/dev/null) || { blad "rustup check"; return 0; }
+            grep -q 'Update available' <<<"$wersje" || NARZEDZIA_BEZ_ZMIAN+=("$opis")
+            while read -r wiersz; do
+                nazwa=${wiersz%% *}
+                read -r obecna najnowsza <<<"$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' <<<"$wiersz" | sed -n '1p;$p' | paste -sd' ')"
+                [[ $nazwa == stable* ]] && nazwa=$opis
+                pozycja "↑" "$nazwa" "$obecna → $najnowsza"
+            done < <(grep 'Update available' <<<"$wersje") ;;
+        *) NIE_W_PLANIE+=("$opis") ;;
+    esac
 }
 podsumuj_narzedzia() {
     [ ${#NARZEDZIA_BEZ_ZMIAN[@]} -gt 0 ] && pozycja "✓" "$(t unchanged)" "$(printf '%s, ' "${NARZEDZIA_BEZ_ZMIAN[@]}" | sed 's/, $//')"
@@ -109,6 +141,7 @@ aktualizuj_npm() {
         pokaz "-- npm: $(t 'global packages are up to date')"
         return 0
     fi
+    [ "${PLAN:-0}" -eq 1 ] && { pozycja "↑" npm "${pakiety//$'\n'/ }"; return 0; }
     zapisz "-- npm install -g ${pakiety//$'\n'/ }"
     # shellcheck disable=SC2086
     NPM_CONFIG_PREFIX="$NPM_PREFIX" npm install -g $pakiety </dev/null || blad "npm install -g $pakiety"
@@ -150,6 +183,7 @@ aktualizuj_cargo() {
         pokaz "-- cargo: $(t 'tools are up to date')"
         return 0
     fi
+    [ "${PLAN:-0}" -eq 1 ] && { pozycja "↑" cargo "${skrzynki//$'\n'/ }"; return 0; }
     zapisz "-- cargo install --locked ${skrzynki//$'\n'/ }"
     # shellcheck disable=SC2086
     cargo install --locked $skrzynki </dev/null ||
@@ -181,14 +215,18 @@ usun_stare_wersje() {
 PIP_OGRANICZENIA="$HOME/.config/cyrber-sweep/pip-ograniczenia.txt"
 
 aktualizuj_pip_user() {
-    local glowne zmiany ile
+    local glowne zmiany ile ograniczenia=$PIP_OGRANICZENIA
     glowne=$(python3 -m pip list --user --not-required --exclude-editable --format=freeze 2>/dev/null | cut -d= -f1 | tr '\n' ' ')
     [ -n "$glowne" ] || return 0
-    mkdir -p "${PIP_OGRANICZENIA%/*}" && touch "$PIP_OGRANICZENIA"
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        [ -f "$ograniczenia" ] || ograniczenia=/dev/null
+    else
+        mkdir -p "${PIP_OGRANICZENIA%/*}" && touch "$PIP_OGRANICZENIA"
+    fi
     # Próba na sucho mówi dokładnie, co by się zmieniło; pip rusza tylko wtedy, gdy jest co podnieść.
     # shellcheck disable=SC2086
     # Konflikt zależności albo brak sieci kończy próbę kodem błędu, a pusty raport dawał „aktualne”.
-    if ! zmiany=$(python3 -m pip install --user --dry-run --upgrade --upgrade-strategy eager -c "$PIP_OGRANICZENIA" \
+    if ! zmiany=$(python3 -m pip install --user --dry-run --upgrade --upgrade-strategy eager -c "$ograniczenia" \
             --no-input -q --report - $glowne </dev/null); then
         blad "pip --user: $(t 'update attempt failed (%s)' "python3 -m pip install --user --dry-run --upgrade $glowne")"
         return 0
@@ -200,6 +238,7 @@ aktualizuj_pip_user() {
     fi
     ile=$(wc -w <<<"$zmiany" | awk '{print $1 / 2}')
     pozycja "↑" "pip --user" "$(tn "$ile" '%d package' '%d packages' "$ile"): $(awk '{for (i = 1; i < NF; i += 2) printf "%s%s", (i > 1 ? ", " : ""), $i}' <<<"$zmiany")"
+    [ "${PLAN:-0}" -eq 1 ] && return 0
     # shellcheck disable=SC2086
     # eager: razem z pakietem podnosi jego zależności (bez tego requests, urllib3 itd. stały).
     python3 -m pip install --user --upgrade --upgrade-strategy eager -c "$PIP_OGRANICZENIA" --no-input -q $glowne </dev/null 2>/dev/null ||
@@ -268,6 +307,7 @@ aktualizuj_binarke() {
     read -r najnowsza url suma <<<"$dane"
     [ -n "$obecna" ] && ! nowsza "$obecna" "$najnowsza" && return 0
     pozycja "↑" "$nazwa" "${obecna:-?} → $najnowsza"
+    [ "${PLAN:-0}" -eq 1 ] && return 0
     katalog=$(mktemp -d -t "sweep-$nazwa.XXXXXX")
     plik="$katalog/$(basename "$url")"
     if ! curl -fsSL --max-time 600 -o "$plik" "$url" || ! echo "$suma  $plik" | sha256sum -c --quiet; then
@@ -312,7 +352,12 @@ narzedzia_swieze() {
 
 aktualizuj_narzedzia() {
     local bledy_przed=${#BLEDY[@]} zmiany_przed=${#ZMIANY[@]}
-    wtyczki hak_wtyczki wtyczka_narzedzia
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        # Wtyczka aktualizuje własnym kodem, którego nie da się uruchomić na sucho.
+        wtyczki eval 'declare -F wtyczka_narzedzia >/dev/null && NIE_W_PLANIE+=("$NAZWA")'
+    else
+        wtyczki hak_wtyczki wtyczka_narzedzia
+    fi
     aktualizuj bun bun upgrade
     aktualizuj uv uv self update
     # Programy CLI instalowane przez uv tool (np. semgrep, yt-dlp, checkov, bandit, pip-audit).
@@ -327,7 +372,14 @@ aktualizuj_narzedzia() {
     aktualizuj_binarki
     podsumuj_narzedzia
     local zmiany=("${ZMIANY[@]:$zmiany_przed}")
-    if [ ${#BLEDY[@]} -eq "$bledy_przed" ]; then
+    if [ "${PLAN:-0}" -eq 1 ]; then
+        [ ${#NIE_W_PLANIE[@]} -gt 0 ] && pokaz "-- $(t 'not in the plan: %s' "$(printf '%s, ' "${NIE_W_PLANIE[@]}" | sed 's/, $//')")"
+        if [ ${#zmiany[@]} -gt 0 ]; then
+            wynik ok Narzędzia "$(tn ${#zmiany[@]} '%d to update' '%d to update' ${#zmiany[@]}): $(printf '%s, ' "${zmiany[@]}" | sed 's/, $//')"
+        else
+            wynik ok Narzędzia "$(t 'all up to date')"
+        fi
+    elif [ ${#BLEDY[@]} -eq "$bledy_przed" ]; then
         touch "$ZNACZNIK_NARZEDZI"
         if [ ${#zmiany[@]} -gt 0 ]; then
             wynik ok Narzędzia "$(tn ${#zmiany[@]} '%d change' '%d changes' ${#zmiany[@]}): $(printf '%s, ' "${zmiany[@]}" | sed 's/, $//')"
