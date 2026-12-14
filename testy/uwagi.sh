@@ -112,8 +112,10 @@ nowy; out=$(uruchom 'ZMIANY=(); wtyczki() { :; }; aktualizuj() { :; }; aktualizu
     aktualizuj_binarki() { BLEDY+=("gh (pobranie)"); }; podsumuj_narzedzia() { :; }; ZNACZNIK_NARZEDZI=$T/znacznik; aktualizuj_narzedzia')
 sprawdz "U26 błąd narzędzi: Napraw powtarza aktualizację" '^blad\tNarzędzia\t.*\t\tsweep --all$'
 # U27. Każde polecenie naprawy z kodu jest na liście, którą okno spraw uruchamia.
+# Polecenie ze zmienną (lista jednostek) sprawdza dozwolona_naprawa po wstawieniu przykładowej jednostki.
 brak=$(grep -ohP 'wynik (uwaga|blad) .*" "" "\K[^"]+(?="$)' "$L"/*.sh | sort -u | while read -r p; do
-    uruchom 'printf "%s\n" "${POLECENIA_NAPRAWY[@]}"' | grep -qxF -- "$p" || echo "$p"; done)
+    p=$(sed -E 's/\$\{[^}]+\}|\$[A-Za-z_]+/przyklad.service/g' <<<"$p")
+    uruchom "dozwolona_naprawa $(printf '%q' "$p")" >/dev/null || echo "$p"; done)
 [ -z "$brak" ] && ok "U27 polecenia napraw na liście okna" || zle "U27 poza listą POLECENIA_NAPRAWY: $brak"
 # U29. Zdrowie: /tmp ponad 80% miejsca albo i-węzłów. 10.12.2026 katalogi pytest zajęły wszystkie
 # i-węzły tmpfs /tmp przy 5 GB wolnego miejsca i zablokowały sesje Claude Code.
@@ -150,5 +152,24 @@ sprawdz "U30a dnf zostawił aktualizacje" '^uwaga\tDo ręcznej\t'
 grep -q 'qt6-qtbase' <<<"$out" && ok "U30b nazwy wstrzymanych pakietów w kroku 4" || zle "U30b: $out"
 nowy; out=$(uruchom "$reczne; OFFLINE=1; $wstrzymane; raport_recznych")
 [ ! -s "$T/pods" ] && ok "U30c tryb --offline bez uwagi" || zle "U30c: $out | $(cat "$T/pods" 2>/dev/null)"
+
+# U31. Restart: usługa na starej bibliotece bez potrzeby rebootu. 14.12.2026 aktualizacja libcupsfilters
+#      zostawiła cups.service na starej bibliotece, a podsumowanie pisało „Restart niepotrzebny”.
+#      Usługi „tylko reboot” i gdm.service (restart zamyka sesję) nie trafiają do polecenia.
+stare() {  # stare LINIA…: wynik needs-restarting -s, reboot niepotrzebny
+    nowy; printf '%s\n' "$@" >"$T/uslugi"
+    out=$(uruchom 'sudo() { shift 2; "$@"; }; rpm() { [ "$1" = -q ] && echo 7.4.0-1.fc45.x86_64; return 0; }
+        dnf() { case "$*" in *"needs-restarting -r") echo "Reboot should not be necessary." ;; *"needs-restarting -s") cat "$T/uslugi" ;; esac; }
+        kontrola_restartu')
+}
+stare cups.service gdm.service "There are some services that should not be restarted:" "  dbus-broker.service"
+sprawdz "U31a usługa na starej bibliotece: Napraw ją restartuje" '^uwaga\tRestart\t.*cups\.service.*\t\tsudo systemctl try-restart cups\.service$'
+[ "$(grep -c . "$T/pods")" = 1 ] && ok "U31b jeden wiersz Restart" || zle "U31b: $(cat "$T/pods")"
+stare gdm.service "There are some services that should not be restarted:" "  dbus-broker.service"
+sprawdz "U31c same gdm i usługi tylko reboot: bez uwagi" '^ok\tRestart\t'
+for p in "sudo systemctl try-restart cups.service" "sudo systemctl try-restart cups.service sshd.service"; do
+    uruchom "dozwolona_naprawa '$p'" && ok "U31d dozwolone: $p" || zle "U31d odrzucone: $p"; done
+for p in "sudo systemctl try-restart cups.service; rm -rf ~" "sudo systemctl try-restart" "sudo systemctl try-restart \$(id).service"; do
+    uruchom "dozwolona_naprawa $(printf '%q' "$p")" && zle "U31e przepuszczone: $p" || ok "U31e odrzucone: $p"; done
 
 rm -rf "$S"/t.*; exit $wynik

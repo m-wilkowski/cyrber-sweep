@@ -202,6 +202,11 @@ rodzaj_uwagi() { printf '%s\t%s\n' "$1" "$(sed 's/[0-9]\+/#/g' <<<"$2")"; }
 # Napraw uruchamia tylko te polecenia; uwagi.tsv leży w ~ i nie może przemycić innego polecenia.
 POLECENIA_NAPRAWY=("systemctl reboot" "sudo dnf upgrade --security" "sweep" "sweep --all"
     "systemctl --user start backup-restic.service" "systemctl --user enable --now backup-restic.timer")
+# dozwolona_naprawa POLECENIE: polecenie z listy albo restart usług systemowych o poprawnych nazwach.
+dozwolona_naprawa() {
+    printf '%s\n' "${POLECENIA_NAPRAWY[@]}" | grep -qxF -- "$1" ||
+        LC_ALL=C grep -qxE 'sudo systemctl try-restart( [A-Za-z0-9@_.:-]+\.service)+' <<<"$1"
+}
 
 # zapisz_uwagi: uwagi tego przebiegu dla okna uwag (sweep --report), także pusty plik, gdy ich nie ma.
 # Analiza AI poprzedniego przebiegu ma inne numery spraw, więc znika razem z jego listą.
@@ -316,7 +321,7 @@ okno_uwag() {
     [ -n "$wybor" ] || return 0
     IFS=$'\t' read -r etykieta tresc polecenie < <(sed -n "${wybor}p" "$plik")
     ai=$(polecenie_ai "$wybor")
-    if [ -n "$polecenie" ] && printf '%s\n' "${POLECENIA_NAPRAWY[@]}" | grep -qxF -- "$polecenie"; then
+    if [ -n "$polecenie" ] && dozwolona_naprawa "$polecenie"; then
         napraw_w_terminalu "$polecenie"
     elif [ -n "$ai" ]; then
         napraw_w_terminalu "$ai" "$(t 'Command proposed by AI, check it before pressing Enter')"
