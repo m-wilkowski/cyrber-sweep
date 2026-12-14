@@ -144,4 +144,12 @@ pl=$(uruchom "$stan"); en=$(JEZYK=en uruchom "$stan")
 [ "$pl" = "w_toku|#7 scalony, ale HEAD inny niż w PR" ] && [ "$en" = "w_toku|#7 merged, but HEAD differs from the PR" ] &&
     ok "J18 scalony PR z innym HEAD w języku interfejsu" || zle "J18: $pl | $en"
 
+# J19. --pomin=LISTA (--skip=) wyłącza wybrane kroki 1-3, nazwy po polsku i angielsku, nieznany krok
+#      kończy się kodem 2 jeszcze przed sudo.
+nowy; out=$(uruchom 'dodaj_pominiete tools,sprzatanie && pominiety narzedzia && pominiety sprzatanie && ! pominiety system && echo TAK')
+c=$(JEZYK=en HOME=$T bash "$L/sweep" --skip=kawa 2>&1); kod=$?
+p=$(HOME=$T bash "$L/sweep" --help 2>&1)
+[ "$out" = TAK ] && [ $kod -eq 2 ] && [ "$c" = "Unknown step: kawa (steps: system, tools, cleanup)" ] && grep -q -- '--pomin=' <<<"$p" &&
+    ok "J19 --pomin i --skip" || zle "J19 ($kod): $out | $c | $(grep -c -- --pomin <<<"$p")"
+
 exit $wynik
