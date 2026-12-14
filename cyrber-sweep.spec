@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.1.7
+Version:        0.2.0
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -41,6 +41,15 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_datadir}/applications/%{name}.desktop
 
 %changelog
+* Mon Dec 14 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.2.0-1
+- Renamed to Sweep with a new logo; package, command and directories unchanged
+- Notification opens a window of items with Fix and Ignore this kind
+- Optional AI analysis of a run proposes fix commands
+- Step 4 reports packages skipped by dnf, units that failed since boot, /tmp usage
+  and services running on old libraries
+- Faster without VPN: GitLab probed in 3 s, last known merge request state shown
+- Flatpak checks retried three times, updated apps listed in the log
+
 * Sat Dec 05 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.1.7-1
 - Fewer false SELinux warnings (AMD NPU /dev/accel, pasta through ~/.local)
 - Crashes of programs built in the home directory no longer raise a health warning
