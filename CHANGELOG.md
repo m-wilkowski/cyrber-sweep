@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.0 (14.12.2026)
+
 - Drugi `sweep` uruchomiony zaraz po pierwszym nie kończy się już komunikatem „inny przebieg jeszcze trwa”: blokadę przebiegu trzymało do minuty po jego końcu podtrzymywanie sudo w tle.
 - `sweep --plan` (`--dry-run`) pokazuje, co zaktualizowałby krok 1: tabelę pakietów z `dnf upgrade --assumeno`, flatpaki, programy z wtyczek i firmware, bez migawki i bez zmian w systemie. Plan nie zmienia okna spraw ani nie wysyła dymka.
 - `sweep --plan` pokazuje też nowsze wersje narzędzi z kroku 2 (uv, `uv tool`, Rust, npm, cargo, pip, binarki z GitHuba) bez ich instalowania, a `bun`, `uv python` i narzędzia z wtyczek, których nie da się sprawdzić na sucho, wypisuje jako „poza planem”.
