@@ -6,7 +6,8 @@
 - `sweep --plan` (`--dry-run`) pokazuje, co zaktualizowałby krok 1: tabelę pakietów z `dnf upgrade --assumeno`, flatpaki, programy z wtyczek i firmware, bez migawki i bez zmian w systemie. Plan nie zmienia okna spraw ani nie wysyła dymka.
 - `sweep --plan` pokazuje też nowsze wersje narzędzi z kroku 2 (uv, `uv tool`, Rust, npm, cargo, pip, binarki z GitHuba) bez ich instalowania, a `bun`, `uv python` i narzędzia z wtyczek, których nie da się sprawdzić na sucho, wypisuje jako „poza planem”.
 - `sweep --plan` pokazuje też, co usunęłoby albo przeniosło do kwarantanny sprzątanie z kroku 3 (pakiety z `dnf autoremove --assumeno`, dziennik, zrzuty awarii, cache, stare wersje, pozostałości, worktree, wolumeny Dockera) i ile miejsca by to zwolniło, bez pakietów. `flatpak uninstall --unused`, `uv cache prune`, `npm cache verify`, `cargo-cache`, `docker builder prune` i sprzątanie wtyczek plan wypisuje jako „poza planem”.
-- Polska odmiana „1 plik nieużywany od 30 dni” w sprzątaniu cache.
+- Plan ma legendę znaków (↑ zaktualizowałby, ✕ usunąłby, ↷ przeniósłby do kwarantanny), nagłówki z poleceniami, które naprawdę uruchamia (`dnf upgrade --assumeno`, `flatpak remote-ls --updates`, `fwupdmgr get-updates`), i nie mówi „usunięto” o niczym, czego nie usunął. Pełny przebieg pokazuje stare wpisy npx jako pozycje `✕`, jak resztę sprzątania.
+- Polska odmiana „1 plik nieużywany od 30 dni” w sprzątaniu cache i „1 dzień starszy niż 30 dni usunięty na dobre” w kwarantannie.
 
 ## 0.3.0 (14.12.2026)
 

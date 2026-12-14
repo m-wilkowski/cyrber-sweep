@@ -206,6 +206,8 @@ trap 'exit 130' INT TERM HUP
 echo "sweep $(date '+%F %T'), $(t 'arguments: %s' "${*:-$(t none)}")" >>"$LOG"
 if [ "$PLAN" -eq 1 ]; then
     baner "$(t 'plan')" "$(t 'what steps 1-3 would update and remove, no changes to the system')"
+    # Znaki poza t: xgettext gubi znaki spoza ASCII w tekście źródłowym.
+    printf '%s↑ %s, ✕ %s, ↷ %s%s\n' "$SZARY" "$(t 'would update')" "$(t 'would remove')" "$(t 'would move to quarantine for %s days' "$KWARANTANNA_DNI")" "$ZWYKLY"
 elif [ "$TYLKO_STAN" -eq 1 ]; then
     baner "$(t 'status only')" "$(t 'checks %s unused %s suggestions, no changes to the system' → →)"
 else

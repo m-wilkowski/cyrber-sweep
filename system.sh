@@ -206,9 +206,9 @@ swieze_metadane_dnf() {
 # więc błąd podaje przyczynę od flatpaka. Chwilowe awarie (07.12.2026 rejestr Fedory) mijają po kilku
 # sekundach, więc błąd zostaje dopiero po trzech próbach.
 aktualizuj_flatpaki() {
-    local flatpaki przyczyna start=$EPOCHREALTIME plik proba kod
+    local flatpaki przyczyna start=$EPOCHREALTIME plik proba kod ref
     command -v flatpak >/dev/null || return 0
-    pokaz "-- flatpak update"
+    if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- flatpak remote-ls --updates"; else pokaz "-- flatpak update"; fi
     plik=$(mktemp -t sweep-flatpak.XXXXXX)
     for proba in 1 2 3; do
         [ "$proba" -gt 1 ] && sleep 10
@@ -220,7 +220,7 @@ aktualizuj_flatpaki() {
         blad "flatpak remote-ls --updates: ${przyczyna:-$(t '(no network or Flathub does not respond)')}"
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak not checked')"
     elif [ -n "$flatpaki" ] && [ "${PLAN:-0}" -eq 1 ]; then
-        sed 's/^/   /' <<<"$flatpaki"
+        while read -r ref; do pozycja "↑" "${ref%%/*}" flatpak; done <<<"$flatpaki"
         SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d to update' '%d to update' "$(grep -c . <<<"$flatpaki")")"
     elif [ -n "$flatpaki" ]; then
         flatpak update -y || blad "flatpak update"
@@ -239,7 +239,7 @@ aktualizuj_firmware() {
     local start=$EPOCHREALTIME kod_fwupd=0
     command -v fwupdmgr >/dev/null || return 0
     # Bez --force fwupd odświeża metadane tylko wtedy, gdy są starsze niż doba.
-    pokaz "-- fwupdmgr update"
+    if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- fwupdmgr get-updates"; else pokaz "-- fwupdmgr update"; fi
     fwupdmgr refresh >/dev/null 2>&1
     # Kod 2 = brak aktualizacji. Wcześniej `|| true` połykało także prawdziwe błędy.
     if [ "${PLAN:-0}" -eq 1 ]; then
@@ -309,7 +309,7 @@ aktualizuj_system() {
     # filelists: needs-restarting w kroku 4 ich wymaga, a dnf5 domyślnie ich nie pobiera. Bez nich
     # `dnf -C needs-restarting` po każdej zmianie repo „updates” pobierał metadane od nowa
     # (08, 09 i 11.10.2026, do 19 s).
-    pokaz "-- dnf upgrade"
+    if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- dnf upgrade --assumeno $(t '(dnf stops before the transaction)')"; else pokaz "-- dnf upgrade"; fi
     swieze_metadane_dnf
     # Bez --refresh: metadane są świeże z kroku wyżej, a ponowne odświeżenie mogło trafić na
     # spóźniony serwer jeszcze raz.

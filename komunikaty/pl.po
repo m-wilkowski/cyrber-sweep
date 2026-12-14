@@ -522,9 +522,6 @@ msgstr[0] "%d zmiana"
 msgstr[1] "%d zmiany"
 msgstr[2] "%d zmian"
 
-msgid "removed %s"
-msgstr "usunięto %s"
-
 msgid "docker is not running, skipping (a query would start it together with the containers)"
 msgstr "docker nie działa, pomijam (zapytanie uruchomiłoby go razem z kontenerami)"
 
@@ -779,9 +776,9 @@ msgstr[2] "%d pozycji do kwarantanny (%s), sweep --kwarantanna"
 
 msgid "%d day older than %s days removed for good"
 msgid_plural "%d days older than %s days removed for good"
-msgstr[0] "%d dzień starsze niż %s dni usunięte na dobre"
+msgstr[0] "%d dzień starszy niż %s dni usunięty na dobre"
 msgstr[1] "%d dni starsze niż %s dni usunięte na dobre"
-msgstr[2] "%d dni starsze niż %s dni usunięte na dobre"
+msgstr[2] "%d dni starszych niż %s dni usuniętych na dobre"
 
 msgid "%%m-%%d"
 msgstr "%%d.%%m"
@@ -1774,8 +1771,35 @@ msgstr "dnf niesprawdzony"
 msgid "not in the plan: %s"
 msgstr "poza planem: %s"
 
-msgid "to remove: %s"
-msgstr "do usunięcia: %s"
-
 msgid "about %s to free, without packages"
 msgstr "ok. %s do zwolnienia, bez pakietów"
+
+msgid "(dnf stops before the transaction)"
+msgstr "(dnf zatrzyma się przed transakcją)"
+
+msgid "entry older than 30 days"
+msgstr "wpis starszy niż 30 dni"
+
+msgid "to remove %s (%s)"
+msgstr "do usunięcia %s (%s)"
+
+msgid "%d item would go to quarantine (%s)"
+msgid_plural "%d items would go to quarantine (%s)"
+msgstr[0] "%d pozycja trafiłaby do kwarantanny (%s)"
+msgstr[1] "%d pozycje trafiłyby do kwarantanny (%s)"
+msgstr[2] "%d pozycji trafiłoby do kwarantanny (%s)"
+
+msgid "%d day older than %s days would go for good"
+msgid_plural "%d days older than %s days would go for good"
+msgstr[0] "%d dzień starszy niż %s dni zniknąłby na dobre"
+msgstr[1] "%d dni starsze niż %s dni zniknęłyby na dobre"
+msgstr[2] "%d dni starszych niż %s dni zniknęłoby na dobre"
+
+msgid "would update"
+msgstr "zaktualizowałby"
+
+msgid "would remove"
+msgstr "usunąłby"
+
+msgid "would move to quarantine for %s days"
+msgstr "przeniósłby do kwarantanny na %s dni"

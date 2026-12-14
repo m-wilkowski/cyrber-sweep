@@ -48,6 +48,7 @@ mkdir -p "$S/dom/.npm/_npx/stary" "$S/dom/.cache/pip" "$S/dom/.zapomniany-progra
     "$S/dom/.local/share/cyrber-sweep/kopie"
 head -c 3000 /dev/zero >"$S/dom/.zapomniany-program/dane"; head -c 2000 /dev/zero >"$S/dom/.cache/pip/stary.whl"
 echo x >"$S/dom/.config/prog/ustawienia.bak"; ln -s "$S/brak" "$S/dom/.local/bin/martwy"
+mkdir -p "$S/dom/.local/share/cyrber-sweep/kwarantanna/2026-01-01"; echo x >"$S/dom/.local/share/cyrber-sweep/kwarantanna/2026-01-01/plik"
 for i in 1 2 3 4 5 6 7; do touch -d "$i days ago" "$S/dom/.local/share/cyrber-sweep/kopie/moduly-$i.tgz"; done
 touch -d '200 days ago' "$S/dom/.cache/stare" "$XDG_CACHE_HOME/pip" "$S/dom/.npm/_npx/stary" "$S/dom/.cache/pip/stary.whl" \
     "$S/dom/.zapomniany-program/dane" "$S/dom/.zapomniany-program" "$S/dom/.config/prog/ustawienia.bak"
@@ -79,12 +80,21 @@ for opcja in --plan --dry-run; do
     # P6. Plan kroku 3: dnf autoremove na sucho, lista tego, co zniknęłoby albo poszło do kwarantanny,
     #     rozmiar do zwolnienia i to, czego nie da się sprawdzić na sucho.
     krok3=$(sed -n '/━━ Sprzątanie/,/━━ Podsumowanie/p' <<<"$out")
-    grep -q 'dnf autoremove .*--assumeno' "$W" && grep -q 'do usunięcia: stary' <<<"$krok3" && grep -q 'cache pip.*1 plik nieużywany ' <<<"$krok3" &&
+    grep -q 'dnf autoremove .*--assumeno' "$W" && grep -q '✕ npx stary' <<<"$krok3" && grep -q 'cache pip.*1 plik nieużywany ' <<<"$krok3" &&
         grep -q '↷ ~/.zapomniany-program' <<<"$krok3" && grep -q '↷ ~/.config/prog/ustawienia.bak' <<<"$krok3" &&
         grep -q '↷ ~/.cache/stare' <<<"$krok3" && grep -q '✕ ~/.local/bin/martwy' <<<"$krok3" && grep -q 'kopie sweep.*2 najstarsze' <<<"$krok3" &&
         grep -q 'poza planem: .*flatpak uninstall --unused.*prog' <<<"$krok3" && ! grep -q 'Jeszcze poza planem' <<<"$krok3" &&
-        grep -q 'Sprzątanie .*do zwolnienia' <<<"$out" && [ ! -d "$S/dom/.local/share/cyrber-sweep/kwarantanna" ] &&
+        grep -q 'Sprzątanie .*do zwolnienia' <<<"$out" &&
         ok "P6 $opcja plan kroku 3" || zle "P6 $opcja: $krok3 $(grep Sprzątanie <<<"$out")"
+    # P7. Plan mówi o tym, co zrobiłby: nagłówki nazywają polecenia na sucho, legenda objaśnia znaki,
+    #     każda aktualizacja i usunięcie to pozycja ze znakiem, a żaden wiersz nie twierdzi, że coś
+    #     usunął albo odłożył do kwarantanny.
+    grep -q -- '-- dnf upgrade --assumeno' <<<"$out" && grep -q -- '-- flatpak remote-ls --updates' <<<"$out" &&
+        grep -q -- '-- fwupdmgr get-updates' <<<"$out" && grep -q -- '-- dnf autoremove --assumeno' <<<"$out" &&
+        grep -q '↑ zaktualizowałby, ✕ usunąłby, ↷ przeniósłby do kwarantanny' <<<"$out" && grep -q '↑ org.example.App ' <<<"$out" &&
+        grep -q '✕ kwarantanna .*zniknąłby na dobre' <<<"$out" && grep -q 'Higiena .*trafiłyby do kwarantanny' <<<"$out" &&
+        ! grep -qiE 'usunięt|usunięto|sweep --kwarantanna|aktualizuję' <<<"$out" &&
+        ok "P7 $opcja plan mówi o tym, co zrobiłby" || zle "P7 $opcja: $(grep -E -- '^-- |↑ |Higiena|kwarantann|usunięt' <<<"$out")"
     # P3. Kroki 4-6 nie biegną, a okno spraw zostaje przy ostatnim prawdziwym przebiegu.
     grep -q '━━ System' <<<"$out" && ! grep -q '━━ Kontrola' <<<"$out" && grep -q '· plan$' <<<"$out" && grep -q 'nowe jądro' "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv" &&
         ok "P3 $opcja bez kroków 4-6 i bez nowych spraw" || zle "P3 $opcja: $(cat "$XDG_STATE_HOME/cyrber-sweep/uwagi.tsv") $out"
