@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.2.0
+Version:        0.3.0
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Mon Dec 14 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.3.0-1
+- Daily status check from a system timer: sudo systemctl enable --now cyrber-sweep@$(id -u).timer
+  runs steps 4-6 at 9:30 without the speed test, not on battery below BATERIA_MIN
+- The notification waits for a click in its own user service, also after a timer run
+
 * Mon Dec 14 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.2.0-1
 - Renamed to Sweep with a new logo; package, command and directories unchanged
 - Notification opens a window of items with Fix and Ignore this kind
