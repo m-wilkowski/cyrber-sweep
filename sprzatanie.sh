@@ -227,9 +227,10 @@ while (i := s.find("[", i)) >= 0:
     if [ -z "${WT_PR[$WT_REPO]}" ]; then
         WT_STAN=w_toku; WT_OPIS=$(t 'PR state unknown')
         # Stara lista tylko opisuje: scalenie z niej nie usuwa worktree.
-        [ -n "$WT_SERWER" ] && [ -f "$lista" ] &&
-            IFS=$'\t' read -r stan _ _ nr < <(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' "$lista" | head -1) && [ -n "$stan" ] &&
-            WT_OPIS="$(if [ "$stan" = merged ]; then t '%s merged' "$nr"; else echo "$nr ${stan/opened/open}"; fi) $(t '(state from %s)' "$(date -r "$lista" +%d.%m)")"
+        # Plik leży w ~, więc pod pkexec czyta go właściciel: dowiązanie nie odsłoni pliku roota.
+        [ -n "$WT_SERWER" ] && jako_wlasciciel test -f "$lista" &&
+            IFS=$'\t' read -r stan _ _ nr < <(jako_wlasciciel awk -F'\t' -v b="$WT_GALAZ" '$2 == b' "$lista" | head -1) && [ -n "$stan" ] &&
+            WT_OPIS="$(if [ "$stan" = merged ]; then t '%s merged' "$nr"; else echo "$nr ${stan/opened/open}"; fi) $(t '(state from %s)' "$(jako_wlasciciel date -r "$lista" +%d.%m)")"
     elif [ "$stan" = merged ] && [ "$sha" = "$("${g[@]}" rev-parse HEAD)" ]; then
         WT_STAN=zbedny; WT_OPIS=$(t '%s merged' "$nr")
     elif [ "$stan" = merged ]; then
