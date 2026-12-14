@@ -47,6 +47,10 @@ nowy; out=$(uruchom "UDANA=2; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpa
     && ok "7a3 flatpak: druga próba po chwilowej awarii" || zle "7a3: $(cat "$T/proby") $out"
 nowy; out=$(uruchom "UDANA=9; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpaki")
 grep -q 'BLAD: .*chwilowy' <<<"$out" && [ "$(cat "$T/proby")" = 3 ] && ok "7a4 flatpak: błąd po 3 próbach" || zle "7a4: $(cat "$T/proby") $out"
+# 7a5. Log wymienia zaktualizowane flatpaki: 14.12.2026 podsumowanie mówiło „flatpak: 1 aktualizacja”,
+#      a którą, pokazał dopiero flatpak history.
+nowy; out=$(uruchom "UDANA=1; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpaki")
+grep -q 'app/x' "$T/log" && ok "7a5 flatpak: zaktualizowane w logu" || zle "7a5: $(cat "$T/log" 2>/dev/null)"
 nowy; mkdir -p "$T/npm/lib/node_modules"
 out=$(uruchom 'NPM_PREFIX=$T/npm; npm() { echo "{\"error\": {\"code\": \"ENOTFOUND\"}}"; return 1; }; aktualizuj_npm')
 grep -q BLAD <<<"$out" && ok "7b npm: awaria outdated zgłoszona" || zle "7b npm: awaria outdated jako aktualne"

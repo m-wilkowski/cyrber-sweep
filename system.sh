@@ -219,6 +219,8 @@ aktualizuj_flatpaki() {
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak not checked')"
     elif [ -n "$flatpaki" ]; then
         flatpak update -y || blad "flatpak update"
+        # Wynik flatpaka widać tylko na ekranie, więc log dostaje listę, jak przy dnf.
+        { echo "-- flatpak update"; sed 's/^/   /' <<<"$flatpaki"; } | tylko_do_logu
         SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d update' '%d updates' "$(grep -c . <<<"$flatpaki")")"
     else
         echo "   $(t 'No updates.')"
