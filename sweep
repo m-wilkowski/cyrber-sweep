@@ -45,7 +45,7 @@ pomoc() {
   -y, --yes         dnf and fwupdmgr do not ask for confirmation
   --all             updates tools even when they were checked within the last day
   --offline         dnf packages are installed on reboot (sudo dnf offline reboot), not in the live session
-  --plan            what step 1 would update (dnf, flatpak, plugins, firmware), without changes
+  --plan            what steps 1-2 would update (system, firmware, tools), without changes
   --status          only steps 4-6 (checks, unused, suggestions), no changes to the system
   --network         only network diagnostics, without sudo
   --no-speed        no speed test (about 70 MB of traffic)
@@ -205,7 +205,7 @@ trap 'exit 130' INT TERM HUP
 
 echo "sweep $(date '+%F %T'), $(t 'arguments: %s' "${*:-$(t none)}")" >>"$LOG"
 if [ "$PLAN" -eq 1 ]; then
-    baner "$(t 'plan')" "$(t 'what step 1 would update, no changes to the system')"
+    baner "$(t 'plan')" "$(t 'what steps 1 and 2 would update, no changes to the system')"
 elif [ "$TYLKO_STAN" -eq 1 ]; then
     baner "$(t 'status only')" "$(t 'checks %s unused %s suggestions, no changes to the system' → →)"
 else
@@ -216,8 +216,7 @@ if [ "$TYLKO_STAN" -eq 0 ]; then
     krok "1/6 $(t System)" "$(t 'dnf packages, flatpak apps, programs outside the repositories, firmware')"
     if pominiety system; then echo "   $(t 'Skipped (--skip).')"; wynik info System "$(t 'skipped (--skip)')"; else aktualizuj_system; fi
     krok "2/6 $(t Tools)" "$(t 'tools from plugins, uv, npm, cargo, pip, binaries from GitHub')"
-    if [ "$PLAN" -eq 1 ]; then echo "   $(t 'Not in the plan yet.')"; wynik info Narzędzia "$(t 'not in the plan yet')"
-    elif pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
+    if pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
     krok "3/6 $(t Cleanup)" "$(t 'unneeded packages, journal, cache, old versions and leftovers (hygiene)')"
     if [ "$PLAN" -eq 1 ]; then echo "   $(t 'Not in the plan yet.')"; wynik info Sprzątanie "$(t 'not in the plan yet')"
     elif pominiety sprzatanie; then echo "   $(t 'Skipped (--skip).')"; wynik info Sprzątanie "$(t 'skipped (--skip)')"
