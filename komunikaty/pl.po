@@ -621,8 +621,8 @@ msgstr "zrzuty awarii"
 msgid "thumbnails"
 msgstr "miniatury"
 
-msgid "entries older than 30 days"
-msgstr "wpisy starsze niż 30 dni"
+msgid "npx and pip cache unused for 30 days"
+msgstr "cache npx i pip nieużywany od 30 dni"
 
 msgid "pip cache"
 msgstr "cache pip"

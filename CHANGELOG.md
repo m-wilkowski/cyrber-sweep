@@ -2,6 +2,9 @@
 
 ## Nieopublikowane
 
+- `sweep --plan` sprawdza narzędzia z kroku 2 także wtedy, gdy pełny przebieg sprawdził je w ciągu doby, a z firmware pokazuje tylko urządzenia z aktualizacją, jako pozycje `↑`.
+- Cache pip, miniatury i zrzuty awarii w sprzątaniu podają rozmiar, cache pip stoi pod nagłówkiem „cache npx i pip”, a plan nie pokazuje nagłówków sekcji, w których nie ma nic do zrobienia.
+
 ## 0.4.0 (14.12.2026)
 
 - Drugi `sweep` uruchomiony zaraz po pierwszym nie kończy się już komunikatem „inny przebieg jeszcze trwa”: blokadę przebiegu trzymało do minuty po jego końcu podtrzymywanie sudo w tle.
