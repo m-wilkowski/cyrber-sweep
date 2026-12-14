@@ -52,4 +52,11 @@ out=$(env HOME="$S/dom" bash -c 'L=$1; set -- --timer; . <(sed -n "/^TAK=()/,/^d
 out=$(bash "$L/sweep" --help 2>&1)
 grep -q -- '--timer' <<<"$out" && grep -qF 'systemctl enable --now cyrber-sweep@' <<<"$out" &&
     ok "T7 pomoc o timerze" || zle "T7: $out"
+# T8. Dymek z usługi timera idzie do menedżera użytkownika jako osobna usługa. Proces w zakresie
+#     (--scope) zostawał w cgroup usługi systemowej i ginął z nią, zanim ktoś kliknął dymek.
+rm -f "$S/systemd-run.log"
+env HOME="$S/dom" LOG="$S/log" PODSUMOWANIE="$S/pods" MODULY="$L" bash -c 'set -u; for m in "$1"/*.sh; do . "$m"; done
+    wynik uwaga Sieć wolno; powiadom; wait' _ "$L" >/dev/null 2>&1
+grep -q -- '--user' "$S/systemd-run.log" 2>/dev/null && ! grep -q -- '--scope' "$S/systemd-run.log" &&
+    ok "T8 dymek jako usługa użytkownika" || zle "T8: $(cat "$S/systemd-run.log" 2>&1)"
 exit $wynik
