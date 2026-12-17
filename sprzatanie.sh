@@ -38,7 +38,7 @@ czysc_npx() {
 # obrazy i wolumeny innych projektów żyją tylko tam, a `podman volume prune` kasuje także nazwane wolumeny.
 DOCKER_WOLUMEN_DNI=7
 DOCKER_CACHE_DNI=30
-DOCKER_ZWOLNIONE=0
+DOCKER_ZWOLNIONE=0 WORKTREE_ZWOLNIONE=0
 czysc_docker() {
     command -v docker >/dev/null || return 0
     # Zapytanie budzi docker.socket, a dockerd przy starcie podnosi kontenery z restart=unless-stopped.
@@ -287,7 +287,7 @@ stan_galezi() {
 
 # Usuwa zbędne worktree, chyba że jakiś proces ma w nim katalog roboczy.
 czysc_worktree() {
-    local wt zajete ile=0 bajty=0 rozmiar
+    local wt zajete ile=0 bajty=0 rozmiar lista=""
     zajete=$(for p in /proc/[0-9]*; do readlink "$p/cwd"; done 2>/dev/null | sort -u)
     for wt in $(lista_worktree); do
         [ -d "$wt" ] || continue
@@ -297,17 +297,19 @@ czysc_worktree() {
         rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
         if [ "${PLAN:-0}" -eq 1 ]; then
             PLAN_BAJTY=$((PLAN_BAJTY + ${rozmiar:-0}))
-            echo "      ${wt/#$HOME/\~} ($WT_OPIS)" >>"$LOG"
+            lista+="      ${wt/#$HOME/\~} ($WT_OPIS)"$'\n'
             ile=$((ile + 1)); bajty=$((bajty + ${rozmiar:-0}))
         elif git -C "$WT_REPO" worktree remove --force "$wt" 2>>"$LOG"; then
             [ -n "$WT_GALAZ" ] && git -C "$WT_REPO" branch -D "$WT_GALAZ" >/dev/null 2>&1
-            echo "      ${wt/#$HOME/\~} ($WT_OPIS)" >>"$LOG"
+            lista+="      ${wt/#$HOME/\~} ($WT_OPIS)"$'\n'
             ile=$((ile + 1)); bajty=$((bajty + ${rozmiar:-0}))
         else
             blad "git worktree remove $wt"
         fi
     done
     [ "$ile" -gt 0 ] && pozycja "✕" "worktree" "$(tn "$ile" '%d merged directory (%s)' '%d merged directories (%s)' "$ile" "$(czytelnie "$bajty")")"
+    printf '%s' "$lista" | tylko_do_logu
+    WORKTREE_ZWOLNIONE=$bajty
     return 0
 }
 
@@ -441,8 +443,8 @@ sprzatanie() {
     fi
 
     po=$(wolne_miejsce)
-    # Wolumeny Dockera leżą poza katalogami z rozmiar_sprzatanych, więc liczymy je osobno.
-    pliki_po=$(( $(rozmiar_sprzatanych) - DOCKER_ZWOLNIONE ))
+    # Wolumeny Dockera i worktree leżą poza katalogami z rozmiar_sprzatanych, więc liczymy je osobno.
+    pliki_po=$(( $(rozmiar_sprzatanych) - DOCKER_ZWOLNIONE - WORKTREE_ZWOLNIONE ))
     # Rozmiar katalogów (du) liczy się na początku i na końcu kroku; odmierz dostaje start cofnięty o pierwszy pomiar.
     odmierz "$(t sizes)" "$(( ${t//[.,]/} - rozmiary ))"
     zapisz "-- $(t 'Step time: %s' "$(printf '%s, ' "${CZASY[@]}" | sed 's/, $//')")"

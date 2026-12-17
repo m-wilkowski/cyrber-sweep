@@ -394,7 +394,7 @@ kontrola_narazenia() {
     teraz=$(systemd-analyze security --no-pager 2>/dev/null | awk '$3 == "UNSAFE" { print $1 }' | sort)
     if [ -f "$plik" ] && nowe=$(comm -13 "$plik" - <<<"$teraz" | grep .); then
         echo "-- $(t 'System services:')"
-        uwaga_stanu Bezpieczeństwo "$(t 'new services rated UNSAFE: %s (systemd-analyze security UNIT)' "$(paste -sd, <<<"$nowe" | sed 's/,/, /g')")"
+        uwaga_stanu Bezpieczeństwo "$(t 'new services rated UNSAFE: %s (systemd-analyze security UNIT)' "$(paste -sd' ' <<<"$nowe")")"
     else
         echo "-- $(t 'System services:') $(t '%s rated UNSAFE, no new ones' "$(grep -c . <<<"$teraz")")"
     fi
