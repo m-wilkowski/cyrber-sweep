@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.1
+Version:        0.4.2
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Thu Dec 17 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.2-1
+- Consistent worktree counts and full cleanup summary, worktrees to check by hand
+- Result lines for npm and cargo install, note for uv tools stuck without an extra
+- Directories in ~/.local/share that mirror /usr/share are no longer leftovers
+
 * Mon Dec 14 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.1-1
 - sweep --plan always checks the tools, lists only firmware with an update, hides empty sections
 - Cleanup shows the size of pip cache, thumbnails and crash dumps
