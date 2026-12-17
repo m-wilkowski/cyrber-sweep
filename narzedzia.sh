@@ -134,6 +134,18 @@ for nazwa, info in sorted(dane.items()):
 '
 }
 
+# uv tool upgrade cofa narzędzie do wersji bez extra z instalacji, gdy nowsze się nie rozwiązują, i tylko
+# ostrzega w logu (markitdown[all] na Pythonie 3.15 stał na 0.0.2, bo onnxruntime nie ma kół cp315).
+# Polecenie z „>WERSJA” instaluje nowszą albo pokazuje, dlaczego się nie rozwiązuje.
+uwagi_uv_tool() {
+    local pakiet wersja extra
+    while read -r pakiet wersja extra; do
+        wynik uwaga Narzędzia "$(t '%s %s without extra %s' "$pakiet" "$wersja" "$extra")" \
+            "$(t 'uv tool upgrade keeps %s at %s, a version without the extra %s it was installed with' "$pakiet" "$wersja" "$extra")" \
+            "uv tool install --force '${pakiet}[$extra]>$wersja'"
+    done < <(sed -n '/^-- uv tool upgrade --all$/,/^-- /s/^warning: The package `\([^`=]*\)==\([^`]*\)` does not have an extra named `\([^`]*\)`$/\1 \2 \3/p' "$LOG" | sort -u)
+}
+
 aktualizuj_npm() {
     command -v npm >/dev/null && [ -d "$NPM_PREFIX/lib/node_modules" ] || return 0
     local pakiety
@@ -369,6 +381,7 @@ aktualizuj_narzedzia() {
     aktualizuj uv uv self update
     # Programy CLI instalowane przez uv tool (np. semgrep, yt-dlp, checkov, bandit, pip-audit).
     aktualizuj uv uv tool upgrade --all
+    uwagi_uv_tool
     # Pythony pobrane przez uv (3.9, 3.13 dla starszych projektów); bez tego stały na starych łatkach.
     aktualizuj uv uv python upgrade
     aktualizuj rustup rustup self update

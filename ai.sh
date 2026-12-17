@@ -27,6 +27,9 @@ most likely cause, the urgency and one shell command that fixes it, run by the o
 (sudo allowed), or nothing when no single command fixes it. Never propose deleting data, formatting,
 dd or anything irreversible. Answer only with lines: NUMBER<TAB>CAUSE<TAB>URGENCY<TAB>COMMAND, where
 URGENCY is $(t 'low'), $(t 'medium') or $(t 'high'), and write the cause in the language of the items.
+State a cause as fact only when the items or the log show it, otherwise mark it as a guess. Do not link
+events by their order alone: journal checks (SELinux denials, failed services) cover the last 24 hours,
+not only this run.
 
 Items (label, text, built-in fix):
 EOF
