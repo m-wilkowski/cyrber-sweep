@@ -147,4 +147,12 @@ out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1;
     raport_worktree')
 grep -q '2 w toku z otwartym PR/MR' <<<"$out" && ! grep -q '_build' <<<"$out" && ok "W24 pliki ignorowane przy otwartym PR w liczniku" || zle "W24: $out"
 
+# W25. Krok 2: npm install -g i cargo install podają wynik jak inne narzędzia (17.12.2026: po
+#      „-- npm install -g wrangler@4.175.0” nie było wiersza ani w „↑”, ani w „bez zmian”).
+nowy; mkdir -p "$T/npm/lib/node_modules"
+out=$(NPM_PREFIX=$T/npm uruchom 'npm_do_aktualizacji() { echo wrangler@4.175.0; }; npm() { :; }; NPM_PREFIX=$T/npm; aktualizuj_npm
+    cargo_do_aktualizacji() { echo ripgrep; }; cargo() { :; }; aktualizuj_cargo')
+grep -q '↑ npm.*wrangler@4.175.0' <<<"$out" && ok "W25a wynik npm install" || zle "W25a: $out"
+grep -q '↑ cargo.*ripgrep' <<<"$out" && ok "W25b wynik cargo install" || zle "W25b: $out"
+
 rm -rf "$S"/t.*; exit $wynik

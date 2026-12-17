@@ -59,6 +59,8 @@ osierocone_katalogi() {
         # Własne katalogi skryptu: polecenie to sweep, więc lista programów nie zna nazwy cyrber-sweep.
         [ "${d##*/}" = cyrber-sweep ] && continue
         grep -v '^#' "$PRZEJRZANE" 2>/dev/null | grep -qxF "$n" && continue
+        # ~/.local/share odpowiada /usr/share: dbus-1, icons, themes to dane sesji, nie jednego programu.
+        [ "${d%/*}" = "$HOME/.local/share" ] && [ -e "/usr/share/${d##*/}" ] && continue
         k=$(basename "$n" | sed 's/^\.//' | tr 'A-Z ' 'a-z-')
         grep -qF -- "$k" <<<"$zainstalowane" && continue
         printf '%s\t%s\n' "$d" "$(t 'no program %s' "$(basename "$n" | sed 's/^\.//')")"

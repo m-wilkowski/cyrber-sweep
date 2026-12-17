@@ -145,7 +145,11 @@ aktualizuj_npm() {
     [ "${PLAN:-0}" -eq 1 ] && { pozycja "↑" npm "${pakiety//$'\n'/ }"; return 0; }
     zapisz "-- npm install -g ${pakiety//$'\n'/ }"
     # shellcheck disable=SC2086
-    NPM_CONFIG_PREFIX="$NPM_PREFIX" npm install -g $pakiety </dev/null || blad "npm install -g $pakiety"
+    if NPM_CONFIG_PREFIX="$NPM_PREFIX" npm install -g $pakiety </dev/null; then
+        pozycja "↑" npm "${pakiety//$'\n'/ }"
+    else
+        blad "npm install -g $pakiety"
+    fi
 }
 
 # Narzędzia z `cargo install` (tylko z crates.io), które mają nowszą wersję stabilną.
@@ -187,9 +191,11 @@ aktualizuj_cargo() {
     [ "${PLAN:-0}" -eq 1 ] && { pozycja "↑" cargo "${skrzynki//$'\n'/ }"; return 0; }
     zapisz "-- cargo install --locked ${skrzynki//$'\n'/ }"
     # shellcheck disable=SC2086
-    cargo install --locked $skrzynki </dev/null ||
-        cargo install $skrzynki </dev/null ||
+    if cargo install --locked $skrzynki </dev/null || cargo install $skrzynki </dev/null; then
+        pozycja "↑" cargo "${skrzynki//$'\n'/ }"
+    else
         blad "cargo install $skrzynki"
+    fi
 }
 
 # usun_stare_wersje KATALOG POLECENIE: dla wtyczek narzędzi, które aktualizują się do nowego
