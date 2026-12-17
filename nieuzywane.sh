@@ -249,7 +249,7 @@ raport_worktree() {
         fi
         rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
         linia=$(printf '   %s  %s (%s, %s)' "$(czytelnie "${rozmiar:-0}")" "${wt/#$HOME/\~}" "${WT_GALAZ:-$(t 'no branch')}" "$WT_OPIS")
-        if [ "$WT_STAN" = w_toku ] && [[ $WT_OPIS == *" open" ]]; then
+        if [[ $WT_OPIS == *" open" ]]; then
             otwarte=$((otwarte + 1)); echo "$linia" | tylko_do_logu
         elif [ "$WT_STAN" = w_toku ] && [ -n "$WT_SERWER" ]; then
             bez_odpowiedzi[$WT_SERWER]=$((${bez_odpowiedzi[$WT_SERWER]:-0} + 1)); echo "$linia" | tylko_do_logu

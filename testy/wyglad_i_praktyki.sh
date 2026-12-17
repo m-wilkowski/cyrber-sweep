@@ -127,4 +127,24 @@ nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; };
     sprzatanie')
 grep -qE '^-- Czas kroku: .*rozmiary 0,[6-9] s' "$T/log" && grep -qE '^-- Czas kroku: .*higiena [0-9]+,[0-9] s.*docker [0-9]+,[0-9] s' "$T/log" && ok "W22 czasy części kroku 3 w logu" || zle "W22: $(grep 'Czas kroku' "$T/log") | $out"
 
+# W23. Krok 3: wiersz „worktree” stoi w logu przed listą usuniętych katalogów, a ich rozmiar wchodzi
+#      do zwolnionego miejsca (17.12.2026: katalog 897 MB nad nagłówkiem i „zwolnione 400 MB” bez niego).
+nowy; mkdir -p "$T/dom" "$T/wt-stary"; head -c 3000000 /dev/zero >"$T/wt-stary/plik"
+out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { echo 0; }
+    ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
+    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
+    lista_worktree() { echo "$T/wt-stary"; }; stan_worktree() { WT_STAN=zbedny WT_OPIS="!413 merged" WT_REPO=$T WT_GALAZ=""; }; git() { :; }
+    do_logu sprzatanie')
+grep -A1 '✕ worktree' "$T/log" | grep -q 'wt-stary' && ok "W23a lista worktree pod wierszem kroku" || zle "W23a: $(grep -B1 -A1 'wt-stary' "$T/log")"
+grep -q 'zwolnione 2 MB' "$T/pods" && ok "W23b worktree w zwolnionym miejscu" || zle "W23b: $(cat "$T/pods")"
+
+# W24. Krok 5: worktree z otwartym PR/MR i samymi plikami ignorowanymi liczy się do „w toku z otwartym PR/MR”
+#      (17.12.2026: 67 zamiast 76, bo 9 takich szło osobnymi wierszami).
+nowy; mkdir -p "$T/a" "$T/b"
+out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1; }
+    stan_worktree() { WT_SERWER=""; WT_GALAZ=x; if [ "$1" = "$T/a" ]; then WT_STAN=w_toku WT_OPIS="!1 open"; else WT_STAN=zmiany WT_OPIS="pliki ignorowane: _build/, !2 open"; fi; }
+    raport_worktree')
+grep -q '2 w toku z otwartym PR/MR' <<<"$out" && ! grep -q '_build' <<<"$out" && ok "W24 pliki ignorowane przy otwartym PR w liczniku" || zle "W24: $out"
+
 rm -rf "$S"/t.*; exit $wynik

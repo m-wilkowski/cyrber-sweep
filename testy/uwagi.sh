@@ -184,5 +184,9 @@ narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 9.6 UNSAFE x" "obca.servic
 sprawdz "U32b nowa usługa UNSAFE" '^uwaga\tBezpieczeństwo\t.*obca\.service.*sshd\.service.*systemd-analyze security'
 narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 9.6 UNSAFE x" "obca.service 9.8 UNSAFE x"
 [ ! -s "$T/pods" ] && ok "U32c bez zmian bez uwagi" || zle "U32c: $out | $(cat "$T/pods")"
+# U32d. Skrót w podsumowaniu wymienia wszystkie nowe usługi (17.12.2026 skrót do pierwszego przecinka
+#       zgubił user@0.service i zostawił „packagekit.service, krok 4”).
+nowy; narazenie "auditd.service 9.4 UNSAFE x"; narazenie "auditd.service 9.4 UNSAFE x" "a.service 9.6 UNSAFE x" "b.service 9.8 UNSAFE x"
+sprawdz "U32d skrót z wszystkimi nowymi usługami" '^uwaga\tBezpieczeństwo\t[^\t]*a\.service[^\t]*b\.service[^\t]*\t'
 
 rm -rf "$S"/t.*; exit $wynik
