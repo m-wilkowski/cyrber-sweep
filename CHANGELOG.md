@@ -2,6 +2,14 @@
 
 ## Nieopublikowane
 
+## 0.4.2 (17.12.2026)
+
+- Podsumowanie kroku 5 liczy worktree z otwartym PR/MR razem z tymi, które mają same pliki ignorowane, i podaje, ile worktree trzeba sprawdzić ręcznie (bez PR, ze zmianami, z commitami tylko lokalnie).
+- Zwolnione miejsce w podsumowaniu sprzątania obejmuje usunięte worktree, a ich lista stoi w logu pod wierszem `✕ worktree`. Uwaga o nowych usługach z oceną UNSAFE wymienia w podsumowaniu wszystkie usługi.
+- Krok 2 pokazuje wynik `npm install -g` i `cargo install` jako pozycje `↑` oraz zgłasza narzędzie z `uv tool`, które stoi na starej wersji bez extra podanego przy instalacji, z poleceniem naprawy.
+- Katalog w `~/.local/share` z odpowiednikiem w `/usr/share` (`dbus-1`, `icons`, `themes`) nie jest już uznawany za pozostałość po programie.
+- Analiza AI oznacza przypuszczenia i nie łączy zdarzeń samą kolejnością, bo kontrole dziennika obejmują ostatnią dobę.
+
 ## 0.4.1 (14.12.2026)
 
 - `sweep --plan` sprawdza narzędzia z kroku 2 także wtedy, gdy pełny przebieg sprawdził je w ciągu doby, a z firmware pokazuje tylko urządzenia z aktualizacją, jako pozycje `↑`.
