@@ -155,4 +155,22 @@ out=$(NPM_PREFIX=$T/npm uruchom 'npm_do_aktualizacji() { echo wrangler@4.175.0; 
 grep -q '↑ npm.*wrangler@4.175.0' <<<"$out" && ok "W25a wynik npm install" || zle "W25a: $out"
 grep -q '↑ cargo.*ripgrep' <<<"$out" && ok "W25b wynik cargo install" || zle "W25b: $out"
 
+# W26. Krok 2: uv tool upgrade zostawia narzędzie na starej wersji bez extra z instalacji i tylko
+#      ostrzega w logu (markitdown[all] stał na 0.0.2 w 15 przebiegach), więc podsumowanie ma uwagę z poleceniem.
+nowy; out=$(uruchom 'uv() { [ "$*" = "tool upgrade --all" ] && echo "warning: The package \`markitdown==0.0.2\` does not have an extra named \`all\`"; }
+    krok_narzedzi() { :; }; aktualizuj uv uv tool upgrade --all; uwagi_uv_tool')
+grep -qP "^uwaga\tNarzędzia\t.*markitdown.*0\.0\.2.*all\t.*\tuv tool install --force 'markitdown\[all\]>0\.0\.2'$" "$T/pods" && ok "W26 uwaga o narzędziu uv bez extra" || zle "W26: $out | $(cat "$T/pods" 2>/dev/null)"
+
+# W27. Krok 5: worktree pokazane osobno (bez PR, zmiany, commity tylko lokalnie) mają liczbę w podsumowaniu
+#      (17.12.2026 trzy takie stały tylko w kroku 5).
+nowy; mkdir -p "$T/a" "$T/b"
+out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1; }
+    stan_worktree() { WT_SERWER=""; WT_GALAZ=x; if [ "$1" = "$T/a" ]; then WT_STAN=w_toku WT_OPIS="!1 open"; else WT_STAN=w_toku WT_OPIS="bez PR"; fi; }
+    for f in zapisz_uzycie raport_aplikacji raport_danych_flatpak raport_pakietow_spoza_repo raport_bez_aktualizacji raport_osieroconych \
+        raport_starych_kopii raport_martwych_jednostek raport_kluczy_i_repo raport_obrazow_podman raport_pustych_repo raport_wiszacych \
+        raport_pamieci_podrecznej; do eval "$f() { :; }"; done
+    BEZ_AKTUALIZACJI=() OSIEROCONE=() STARE_KOPIE=() MARTWE_JEDNOSTKI=() STARE_KLUCZE=() STARE_REPO=() NIEUZYWANE_OBRAZY=()
+    POZOSTALOSCI_FLATPAK=() PUSTE_REPO=() OBCE_PAKIETY=(); krok_nieuzywanych')
+grep -qP '^ok\tNieużywane\t.*worktree w toku: 2, 1 do sprawdzenia w kroku 5' "$T/pods" && ok "W27 worktree do sprawdzenia w podsumowaniu" || zle "W27: $out | $(cat "$T/pods" 2>/dev/null)"
+
 rm -rf "$S"/t.*; exit $wynik

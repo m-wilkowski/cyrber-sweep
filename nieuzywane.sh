@@ -230,7 +230,7 @@ raport_wiszacych() {
 # zbędne; tu zostają te w toku i zbędne, których krok 3 nie ruszył (--stan, proces w katalogu).
 # Git idzie przez jako_wlasciciel: jako root z safe.directory='*' wykonałby core.fsmonitor z repo w ~.
 STARE_WORKTREE=()
-WORKTREE_W_TOKU=0
+WORKTREE_W_TOKU=0 WORKTREE_DO_SPRAWDZENIA=0
 raport_worktree() {
     # Worktree z otwartym PR/MR to zwykła praca w toku: na ekranie tylko ich liczba, lista w logu
     # (29.11.2026 55 takich linii zajmowało czwartą część przebiegu).
@@ -255,6 +255,7 @@ raport_worktree() {
             bez_odpowiedzi[$WT_SERWER]=$((${bez_odpowiedzi[$WT_SERWER]:-0} + 1)); echo "$linia" | tylko_do_logu
             [ "$WT_OPIS" != "$(t 'PR state unknown')" ] && ze_stanem[$WT_SERWER]=$((${ze_stanem[$WT_SERWER]:-0} + 1))
         else
+            [ "$WT_STAN" = zbedny ] || WORKTREE_DO_SPRAWDZENIA=$((WORKTREE_DO_SPRAWDZENIA + 1))
             echo "$linia"
         fi
     done
@@ -452,7 +453,11 @@ krok_nieuzywanych() {
     # 16.11.2026 „brak pozostałości” stało obok anydeska i dwóch worktree w kroku 5.
     local inne=()
     [ ${#OBCE_PAKIETY[@]} -gt 0 ] && inne+=("$(t 'outside the repos: %s' "${OBCE_PAKIETY[*]}")")
-    [ "$WORKTREE_W_TOKU" -gt 0 ] && inne+=("$(t 'worktrees in progress: %s' "$WORKTREE_W_TOKU")")
+    if [ "$WORKTREE_DO_SPRAWDZENIA" -gt 0 ]; then
+        inne+=("$(t 'worktrees in progress: %s, %s to check in step 5' "$WORKTREE_W_TOKU" "$WORKTREE_DO_SPRAWDZENIA")")
+    elif [ "$WORKTREE_W_TOKU" -gt 0 ]; then
+        inne+=("$(t 'worktrees in progress: %s' "$WORKTREE_W_TOKU")")
+    fi
     local dopisek=""
     [ ${#inne[@]} -gt 0 ] && dopisek="; $(printf '%s, ' "${inne[@]}" | sed 's/, $//')"
     # Nazwy kategorii zamiast samej liczby: 17.11.2026 „1 pozycja do przejrzenia” okazała się

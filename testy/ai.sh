@@ -78,4 +78,9 @@ printf '#!/bin/sh\npython3 -c "import shlex, subprocess, sys; subprocess.run(shl
 PATH=$T/bin:$PATH WAYLAND_DISPLAY=atrapa XDG_STATE_HOME=$T/stan bash "$L/sweep" --report >/dev/null 2>&1 </dev/null
 [ ! -e "$T/ZLE" ] && ok "A7 apostrof w poleceniu AI nie omija potwierdzenia" || zle "A7 polecenie wykonane bez Entera"
 
+# A10. Polecenie dla modelu każe oznaczać przypuszczenia i nie łączyć zdarzeń samą kolejnością
+#      (17.12.2026 notatka podała odmowy SELinux z całej doby jako skutek aktualizacji polityki sprzed minuty).
+nowy; out=$(uruchom 'zapytanie_ai /dev/null /dev/null')
+grep -q 'last 24 hours' <<<"$out" && grep -qi 'guess' <<<"$out" && ok "A10 przypuszczenie oznaczone jako przypuszczenie" || zle "A10: $out"
+
 rm -rf "$S"/t.*; exit $wynik

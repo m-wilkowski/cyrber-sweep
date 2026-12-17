@@ -1557,6 +1557,15 @@ msgstr "spoza repo: %s"
 msgid "worktrees in progress: %s"
 msgstr "worktree w toku: %s"
 
+msgid "worktrees in progress: %s, %s to check in step 5"
+msgstr "worktree w toku: %s, %s do sprawdzenia w kroku 5"
+
+msgid "%s %s without extra %s"
+msgstr "%s %s bez extra %s"
+
+msgid "uv tool upgrade keeps %s at %s, a version without the extra %s it was installed with"
+msgstr "uv tool upgrade zostawia %s na wersji %s, która nie ma extra %s podanego przy instalacji"
+
 msgid "unneeded keys or repositories"
 msgstr "zbędne klucze lub repozytoria"
 
