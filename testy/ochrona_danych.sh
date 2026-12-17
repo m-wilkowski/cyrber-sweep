@@ -62,6 +62,12 @@ rm "$T/wt/notatki.md"; echo zepsuty >"$(git -C "$T/wt" rev-parse --path-format=a
 nowy; mkdir -p "$T/home/.config/cyrber-sweep" "$T/home/.local/share/cyrber-sweep" "$T/home/.config/obcy-program"
 out=$(HOME=$T/home bash -c "$zaladuj; osierocone_katalogi")
 ! grep -q cyrber-sweep <<<"$out" && grep -q obcy-program <<<"$out" && ok "4f własne katalogi nie są sierotami" || zle "4f własne katalogi uznane za sieroty: $out"
+# 4f2. Katalog z ~/.local/share, który ma odpowiednik w /usr/share, to dane systemu, a nie programu
+#      (17.12.2026 ~/.local/share/dbus-1 z zamaskowaną usługą D-Bus czekał na kwarantannę).
+#      /usr/share/pkgconfig należy do pakietu filesystem, więc jest też w kontenerze CI.
+nowy; mkdir -p "$T/home/.local/share/pkgconfig" "$T/home/.local/share/obcy-program"
+out=$(HOME=$T/home bash -c "$zaladuj; osierocone_katalogi")
+! grep -q pkgconfig <<<"$out" && grep -q obcy-program <<<"$out" && ok "4f2 odpowiednik w /usr/share to nie sierota" || zle "4f2: $out"
 
 # 4g. Jedna strona glab mr list pada: niepełna lista MR-ów to stan nieznany, a nie „bez PR”
 #     (sweep 03.12.2026 08:45 podał 17 worktree SOAR bez MR, choć !328 istniał).
