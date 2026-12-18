@@ -188,5 +188,10 @@ narazenie "auditd.service 9.4 UNSAFE x" "sshd.service 9.6 UNSAFE x" "obca.servic
 #       zgubił user@0.service i zostawił „packagekit.service, krok 4”).
 nowy; narazenie "auditd.service 9.4 UNSAFE x"; narazenie "auditd.service 9.4 UNSAFE x" "a.service 9.6 UNSAFE x" "b.service 9.8 UNSAFE x"
 sprawdz "U32d skrót z wszystkimi nowymi usługami" '^uwaga\tBezpieczeństwo\t[^\t]*a\.service[^\t]*b\.service[^\t]*\t'
+# U32e. Usługa, która działa tylko czasem (packagekit na żądanie, usbmuxd po podłączeniu telefonu), nie jest
+#       nowa, gdy wraca po przebiegu, w którym jej nie było (15–18.12.2026 ta sama uwaga co rano).
+nowy; narazenie "auditd.service 9.4 UNSAFE x" "packagekit.service 9.6 UNSAFE x"; narazenie "auditd.service 9.4 UNSAFE x"
+narazenie "auditd.service 9.4 UNSAFE x" "packagekit.service 9.6 UNSAFE x"
+[ ! -s "$T/pods" ] && ok "U32e powracająca usługa bez uwagi" || zle "U32e: $out | $(cat "$T/pods")"
 
 rm -rf "$S"/t.*; exit $wynik
