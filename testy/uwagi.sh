@@ -19,6 +19,17 @@ sprawdz() { grep -qP "$2" "$T/pods" 2>/dev/null && ok "$1" || zle "$1: $out | $(
 nowy; out=$(uruchom 'getenforce() { echo Enforcing; }
     journalctl() { echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0"; }; kontrola_selinux')
 sprawdz "U1 nieznana odmowa SELinux" '^uwaga\tBezpieczeństwo\t.*SELinux'
+# U1b. Każda odmowa trafia do raportu raz: następny przebieg czyta dziennik od poprzedniego, a nie z doby
+# (18.12.2026 ręczny przebieg o 15:02 pokazał jeszcze odmowy z rana, zgłoszone i poprawione wcześniej).
+# Atrapa zwraca odmowę tylko dla okna doby, więc drugi przebieg z oknem od poprzedniego jej nie widzi.
+odmowa='journalctl() { case "$*" in *"--since -24h"*) echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0" ;; esac; }'
+nowy; uruchom "getenforce() { echo Enforcing; }; $odmowa; kontrola_selinux" >/dev/null; : >"$T/pods"
+out=$(uruchom "getenforce() { echo Enforcing; }; $odmowa; kontrola_selinux")
+[ ! -s "$T/pods" ] && ok "U1b odmowa z poprzedniego przebiegu bez ponownej uwagi" || zle "U1b: $out | $(cat "$T/pods")"
+# U1c. Podpowiedź w uwadze pokazuje to samo okno, które sprawdził krok (wcześniej ausearch -ts today przy oknie 24 h).
+nowy; date +%s >"$T/selinux.ostatnio"
+out=$(uruchom 'getenforce() { echo Enforcing; }; journalctl() { echo "audit: avc:  denied { read } comm=\"obcy\" scontext=u:r:obcy_t:s0 tcontext=u:object_r:shadow_t:s0"; }; kontrola_selinux')
+sprawdz "U1c podpowiedź z oknem od poprzedniego przebiegu" "^uwaga\tBezpieczeństwo\t.*journalctl -t audit -t kernel -g 'avc:  denied' --since '$(date +%Y-%m-%d)"
 
 # U2. Bezpieczeństwo: snapper ma konfigurację root, ale nie pokazuje migawek.
 nowy; out=$(uruchom 'sudo() { [ "$*" = "snapper -c root get-config" ]; }; kontrola_migawek')

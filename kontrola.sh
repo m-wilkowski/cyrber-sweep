@@ -269,22 +269,33 @@ kontrola_migawek() {
         uwaga_stanu Bezpieczeństwo "$(t 'dnf does not take pre/post snapshots (no %s)' "$AKCJE_SNAPPERA")"
 }
 
-# SELinux w trybie enforcing, odmowy z doby według procesu. 16-18.10.2026 snapperd zebrał
+# SELinux w trybie enforcing, odmowy według procesu. 16-18.10.2026 snapperd zebrał
 # 5 tys. odmów na obrazach maszyn libvirt w migawkach i nic tego nie pokazywało.
+# Okno zaczyna się od poprzedniego przebiegu (pierwszy przebieg: doba), więc każda odmowa trafia do
+# raportu raz; przy oknie doby 18.12.2026 popołudniowy przebieg powtórzył odmowy poprawione rano.
 kontrola_selinux() {
     echo "-- SELinux:"
-    local tryb odmowy
+    local tryb odmowy plik="$KATALOG_LOGOW/selinux.ostatnio" start od=-24h okres poprzednio=""
+    start=$(date +%s)
+    [ -f "$plik" ] && poprzednio=$(jako_wlasciciel cat -- "$plik")
+    if [[ $poprzednio =~ ^[0-9]+$ ]]; then
+        od=$(date -d "@$poprzednio" '+%Y-%m-%d %H:%M:%S')
+        okres=$(t 'since the previous run (%s)' "$(date -d "@$poprzednio" "+$FORMAT_DNIA %H:%M")")
+    else
+        okres=$(t 'from the last day')
+    fi
+    echo "$start" | do_pliku_wlasciciela "$plik"
     tryb=$(getenforce 2>/dev/null)
     if [ "$tryb" = Enforcing ]; then
         echo "   $(t 'Mode: %s' enforcing)"
     else
         uwaga_stanu Bezpieczeństwo "$(t 'SELinux in %s mode, does not protect the system' "${tryb:-$(t 'an unknown')}")"
     fi
-    odmowy=$(journalctl -q --no-pager --since -24h -t audit -t kernel 2>/dev/null | grep 'avc:  denied' |
+    odmowy=$(journalctl -q --no-pager --since "$od" -t audit -t kernel 2>/dev/null | grep 'avc:  denied' |
         sed -n 's/.*comm="\([^"]*\)".*scontext=[^:]*:[^:]*:\([^:]*\):.*tcontext=[^:]*:[^:]*:\([^:]*\):.*/\1 \3 \2/p' |
         sort | uniq -c | sort -rn)
     if [ -z "$odmowy" ]; then
-        echo "   $(t 'Denials from the last day: none')"
+        echo "   $(t 'Denials %s: none' "$okres")"
         return 0
     fi
     # Znany szum: snapperd porównuje migawki, w których leżą obrazy maszyn libvirt.
@@ -308,12 +319,12 @@ kontrola_selinux() {
                   $3 == "device_t" || $3 == "accelerator_device_t")' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).
     if [ -z "$inne" ]; then
-        echo "   $(t 'Denials from the last day: %s, all known cases (list in the log)' "$(awk '{ s += $1 } END { print s }' <<<"$odmowy")")"
+        echo "   $(t 'Denials %s: %s, all known cases (list in the log)' "$okres" "$(awk '{ s += $1 } END { print s }' <<<"$odmowy")")"
         awk '{ printf "      %d× %s → %s\n", $1, $2, $3 }' <<<"$odmowy" | tylko_do_logu
     else
-        echo "   $(t 'Denials from the last day outside known cases (process, target type):')"
+        echo "   $(t 'Denials %s outside known cases (process, target type):' "$okres")"
         head -5 <<<"$inne" | awk '{ printf "      %d× %s → %s\n", $1, $2, $3 }'
-        uwaga_stanu Bezpieczeństwo "SELinux: $(t 'denials outside known cases, details: %s' 'sudo ausearch -m avc -ts today')"
+        uwaga_stanu Bezpieczeństwo "SELinux: $(t 'denials outside known cases, details: %s' "journalctl -t audit -t kernel -g 'avc:  denied' --since '$od'")"
     fi
 }
 
