@@ -59,8 +59,8 @@ zakoncz_krok() {
     [ -n "$KROK_START" ] || return 0
     local t=$(( (${EPOCHREALTIME//[.,]/} - ${KROK_START//[.,]/}) / 100000 )) czas
     if [ "$t" -ge 600 ]; then czas="$((t / 600)) min $(( (t % 600) / 10 )) s"; else czas="$((t / 10))$PRZECINEK$((t % 10)) s"; fi
-    printf '%s%*s⏱ %s%s\n' "$SZARY" $((SZEROKOSC - ${#czas} - 2)) '' "$czas" "$ZWYKLY"
-    printf '   ⏱ %s: %s\n' "$KROK_NAZWA" "$czas" >>"$LOG"
+    printf '%s%*s⏱ %s%s\n' "$SZARY" $((SZEROKOSC - ${#czas} - 2)) '' "$czas" "$ZWYKLY" | na_ekran
+    printf '   ⏱ %s: %s\n' "$KROK_NAZWA" "$czas" | tylko_do_logu
     KROK_START=""
 }
 
@@ -76,10 +76,12 @@ krok() {
     fi
     teraz=$(date +%T)
     linia=$(( SZEROKOSC - 4 - ${#nazwa} - ${#postep} - ${#teraz} - 2 ))
-    printf '\n%s━━ %s%s%s %s %s%s%s%s\n' "$NIEBIESKI" "$GRUBO" "$nazwa" "$NIEBIESKI" "$(powtorz ━ "$linia")" \
-        "$CYJAN" "$postep" "$SZARY$teraz" "$ZWYKLY"
-    [ -n "${2:-}" ] && printf '%s   %s%s\n' "$SZARY" "$2" "$ZWYKLY"
-    printf '\n━━ %s  %s\n' "$1" "$teraz" >>"$LOG"
+    {
+        printf '\n%s━━ %s%s%s %s %s%s%s%s\n' "$NIEBIESKI" "$GRUBO" "$nazwa" "$NIEBIESKI" "$(powtorz ━ "$linia")" \
+            "$CYJAN" "$postep" "$SZARY$teraz" "$ZWYKLY"
+        [ -n "${2:-}" ] && printf '%s   %s%s\n' "$SZARY" "$2" "$ZWYKLY"
+    } | na_ekran
+    printf '\n━━ %s  %s\n' "$1" "$teraz" | tylko_do_logu
     KROK_START=$EPOCHREALTIME KROK_NAZWA=$nazwa
 }
 
@@ -123,15 +125,21 @@ pokaz() { NAGLOWEK=; echo "$*" | koloruj; }
 
 # do_logu POLECENIE...: wyjście na ekran (z kolorami) i do logu (czyste). Polecenie działa
 # w bieżącej powłoce, więc zmienne ustawione w krokach 5 i 6 widzi podsumowanie. Jeden awk pisze
-# log po kolei: linie z tylko_do_logu (znacznik \x1e) idą do logu bez znacznika, a na ekran nie.
+# log po kolei: linie z tylko_do_logu (znacznik \x1e) idą do logu bez znacznika, a na ekran nie,
+# a linie z na_ekran (znacznik \x1d) odwrotnie.
 do_logu() {
     local W_DO_LOGU=1
-    "$@" > >(scal_brak | awk -v plik="$LOG" '{ t = sub(/^\x1e/, ""); print >>plik; fflush(plik); if (!t) { print; fflush() } }' | koloruj) 2>&1
+    "$@" > >(scal_brak | awk -v plik="$LOG" '{ t = sub(/^\x1e/, ""); e = sub(/^\x1d/, "")
+        if (!e) { print >>plik; fflush(plik) }; if (!t) { print; fflush() } }' | koloruj) 2>&1
     wait $!
 }
 # tylko_do_logu < LINIE: szczegóły tylko do logu, w kolejności z resztą kroku.
 tylko_do_logu() {
     if [ -n "${W_DO_LOGU:-}" ]; then sed $'s/^/\x1e/'; else cat >>"$LOG"; fi
+}
+# na_ekran < LINIE: tylko na ekran (znacznik \x1d), np. nagłówek kroku, którego log dostaje własną wersję.
+na_ekran() {
+    if [ -n "${W_DO_LOGU:-}" ]; then sed $'s/^/\x1d/'; else cat; fi
 }
 zapisz() { pokaz "$*"; echo "$*" >>"$LOG"; }
 

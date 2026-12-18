@@ -75,6 +75,7 @@ TYLKO_KONFIGURACJA=0
 TYLKO_RAPORT=0
 BEZ_PREDKOSCI=0
 Z_TIMERA=0
+KROKI_WLASCICIELA=0
 PLAN=0
 # Polskie opcje i ich angielskie odpowiedniki działają w obu językach.
 for arg in "$@"; do
@@ -87,6 +88,7 @@ for arg in "$@"; do
         --siec|--network)            TYLKO_SIEC=1 ;;
         --bez-predkosci|--no-speed)  BEZ_PREDKOSCI=1 ;;
         --timer)                     Z_TIMERA=1 TYLKO_STAN=1 BEZ_PREDKOSCI=1 ;;
+        --owner-steps)               KROKI_WLASCICIELA=1 TYLKO_STAN=1 ;;  # wewnętrzna, kroki 5-6 z timera
         --config)                    TYLKO_KONFIGURACJA=1 ;;
         --raport|--report)           TYLKO_RAPORT=1 ;;
         --pomin=*|--skip=*)          dodaj_pominiete "${arg#*=}" ||
@@ -107,14 +109,20 @@ if [ "$TYLKO_RAPORT" -eq 1 ]; then
     . "$MODULY/ai.sh"
     pokaz_raport; exit
 fi
-jako_wlasciciel mkdir -p "$KATALOG_LOGOW"
-zablokuj "$KATALOG_LOGOW" || { echo "sweep: $(t 'another run is still in progress')" >&2; exit 1; }
-nowy_log "$KATALOG_LOGOW/$(date +%F_%H%M%S).log"
-# Logi z 30 dni, ale zawsze co najmniej 20 ostatnich. Samo „20 ostatnich” przy 2-3 przebiegach
-# dziennie dawało tydzień historii. Kasuje właściciel: pod pkexec katalog logów mógłby być
-# dowiązaniem do katalogu systemu, a root skasowałby tamte pliki.
-# shellcheck disable=SC2012
-ls -1t "$KATALOG_LOGOW"/*.log 2>/dev/null | tail -n +20 | jako_wlasciciel xargs -r -d '\n' -I{} find {} -maxdepth 0 -mtime +30 -delete
+if [ "$KROKI_WLASCICIELA" -eq 1 ]; then
+    # Kroki 5-6 z timera: blokadę i log przebiegu ma root, który uruchomił ten proces.
+    [ "$(id -u)" -ne 0 ] || exit 2
+    LOG=$(mktemp -t sweep-wlasciciel.XXXXXX) LOG_CEL=
+else
+    jako_wlasciciel mkdir -p "$KATALOG_LOGOW"
+    zablokuj "$KATALOG_LOGOW" || { echo "sweep: $(t 'another run is still in progress')" >&2; exit 1; }
+    nowy_log "$KATALOG_LOGOW/$(date +%F_%H%M%S).log"
+    # Logi z 30 dni, ale zawsze co najmniej 20 ostatnich. Samo „20 ostatnich” przy 2-3 przebiegach
+    # dziennie dawało tydzień historii. Kasuje właściciel: pod pkexec katalog logów mógłby być
+    # dowiązaniem do katalogu systemu, a root skasowałby tamte pliki.
+    # shellcheck disable=SC2012
+    ls -1t "$KATALOG_LOGOW"/*.log 2>/dev/null | tail -n +20 | jako_wlasciciel xargs -r -d '\n' -I{} find {} -maxdepth 0 -mtime +30 -delete
+fi
 # Rotacja obejmuje tylko *.log, więc historia sieci i użycia zostaje.
 HISTORIA_SIECI="$KATALOG_LOGOW/siec.csv"
 PODSUMOWANIE=$(mktemp -t sweep-podsumowanie.XXXXXX)
@@ -147,6 +155,7 @@ export UV_SYSTEM_CERTS=1
 # shellcheck source=../lib/cyrber-sweep/ai.sh
 . "$MODULY/ai.sh"
 wczytaj_konfiguracje || exit 2
+[ "$KROKI_WLASCICIELA" -eq 1 ] && { kroki_wlasciciela; exit; }
 [ "$TYLKO_KONFIGURACJA" -eq 1 ] && { pokaz_konfiguracje; exit 0; }
 # Timer nie budzi dysków i sieci na baterii; dymek o sprawach poczeka do przebiegu na zasilaczu.
 if [ "$Z_TIMERA" -eq 1 ] && bateria_ponizej_minimum; then
@@ -228,10 +237,14 @@ fi
 if [ "$PLAN" -eq 0 ]; then
     krok "4/6 $(t Checks)" "$(t 'security, health, dependencies, network, manual updates')"
     do_logu stan_systemu
-    krok "5/6 $(t 'Unused and leftovers')" "$(t 'what lies around, never updates or nothing uses')"
-    do_logu krok_nieuzywanych
-    krok "6/6 $(t Suggestions)" "$(t 'changes worth considering, each with evidence from this machine')"
-    do_logu krok_propozycji
+    if [ "$(id -u)" -eq 0 ] && [ -n "${PKEXEC_UID:-}" ]; then
+        do_logu kroki_jako_wlasciciela
+    else
+        naglowek_nieuzywanych
+        do_logu krok_nieuzywanych
+        naglowek_propozycji
+        do_logu krok_propozycji
+    fi
 fi
 
 krok "$(t Summary)"
