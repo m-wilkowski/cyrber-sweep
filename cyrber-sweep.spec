@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.2
+Version:        0.4.3
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Fri Dec 18 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.3-1
+- UNSAFE note only for services never seen before
+- Flatpaks installed by update counted in the step 1 summary
+- Timer run no longer starts a root session bus (SELinux denials)
+
 * Thu Dec 17 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.2-1
 - Consistent worktree counts and full cleanup summary, worktrees to check by hand
 - Result lines for npm and cargo install, note for uv tools stuck without an extra
