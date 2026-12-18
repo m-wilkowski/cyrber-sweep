@@ -59,4 +59,11 @@ env HOME="$S/dom" LOG="$S/log" PODSUMOWANIE="$S/pods" MODULY="$L" bash -c 'set -
     wynik uwaga Sieć wolno; powiadom; wait' _ "$L" >/dev/null 2>&1
 grep -q -- '--user' "$S/systemd-run.log" 2>/dev/null && ! grep -q -- '--scope' "$S/systemd-run.log" &&
     ok "T8 dymek jako usługa użytkownika" || zle "T8: $(cat "$S/systemd-run.log" 2>&1)"
+# T9. Root nie pyta gh o token: gh szuka go w keyringu przez sesyjną magistralę dbus, której root
+#     nie ma, więc autostart uruchamiał dbus-daemon roota, a ten zbierał co dzień 15 odmów SELinux
+#     na plikach usług flatpaków (15-18.12.2026). Bez tokenu GitHub API daje 60 zapytań na godzinę.
+rm -f "$S/gh.log"
+env -u GITHUB_TOKEN bash -c 'id() { [ "${1:-}" = -u ] && echo 0 || command id "$@"; }; gh() { echo "$*" >>"$S/gh.log"; }
+    S=$1; . "$2/wspolne.sh"' _ "$S" "$L" >/dev/null 2>&1
+[ ! -e "$S/gh.log" ] && ok "T9 root bez gh auth token" || zle "T9: $(cat "$S/gh.log")"
 exit $wynik
