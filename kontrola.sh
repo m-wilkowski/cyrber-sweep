@@ -390,16 +390,18 @@ kontrola_hsi() {
 # np. nowo zainstalowanego demona bez ograniczeń. Plik stanu zbiera wszystkie widziane usługi, bo część
 # działa tylko czasem (packagekit na żądanie, usbmuxd po podłączeniu telefonu) i wracałaby jako nowa.
 kontrola_narazenia() {
-    local plik="$KATALOG_LOGOW/narazenie.ostatnio" teraz nowe
+    local plik="$KATALOG_LOGOW/narazenie.ostatnio" teraz nowe znane
     command -v systemd-analyze >/dev/null || return 0
     teraz=$(systemd-analyze security --no-pager 2>/dev/null | awk '$3 == "UNSAFE" { print $1 }' | sort)
-    if [ -f "$plik" ] && nowe=$(comm -13 "$plik" - <<<"$teraz" | grep .); then
+    # Plik w ~ czyta właściciel, bo pod pkexec root wpisałby do niego treść celu podmienionego dowiązania.
+    [ -f "$plik" ] && znane=$(jako_wlasciciel cat -- "$plik")
+    if [ -f "$plik" ] && nowe=$(comm -13 - <(echo "$teraz") <<<"$znane" | grep .); then
         echo "-- $(t 'System services:')"
         uwaga_stanu Bezpieczeństwo "$(t 'new services rated UNSAFE: %s (systemd-analyze security UNIT)' "$(paste -sd' ' <<<"$nowe")")"
     else
         echo "-- $(t 'System services:') $(t '%s rated UNSAFE, no new ones' "$(grep -c . <<<"$teraz")")"
     fi
-    [ -f "$plik" ] && teraz=$(sort -u - "$plik" <<<"$teraz")
+    [ -f "$plik" ] && teraz=$(sort -u - <<<"$teraz"$'\n'"$znane")
     echo "$teraz" | do_pliku_wlasciciela "$plik"
 }
 
