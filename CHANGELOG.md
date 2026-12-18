@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Uwaga o nowych usługach z oceną UNSAFE nie wraca dla usług, które działają tylko czasem (packagekit, usbmuxd, user@0), bo sweep pamięta wszystkie usługi widziane we wcześniejszych przebiegach.
+
 ## 0.4.2 (17.12.2026)
 
 - Podsumowanie kroku 5 liczy worktree z otwartym PR/MR razem z tymi, które mają same pliki ignorowane, i podaje, ile worktree trzeba sprawdzić ręcznie (bez PR, ze zmianami, z commitami tylko lokalnie).

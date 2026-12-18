@@ -386,8 +386,9 @@ kontrola_hsi() {
 }
 
 # Narażenie usług systemowych (systemd-analyze security). Na Fedorze kilkadziesiąt usług ma domyślnie
-# ocenę UNSAFE, więc uwaga dotyczy tylko usług, które od poprzedniego przebiegu doszły do tej oceny,
-# np. nowo zainstalowanego demona bez ograniczeń.
+# ocenę UNSAFE, więc uwaga dotyczy tylko usług, których żaden wcześniejszy przebieg z tą oceną nie widział,
+# np. nowo zainstalowanego demona bez ograniczeń. Plik stanu zbiera wszystkie widziane usługi, bo część
+# działa tylko czasem (packagekit na żądanie, usbmuxd po podłączeniu telefonu) i wracałaby jako nowa.
 kontrola_narazenia() {
     local plik="$KATALOG_LOGOW/narazenie.ostatnio" teraz nowe
     command -v systemd-analyze >/dev/null || return 0
@@ -398,6 +399,7 @@ kontrola_narazenia() {
     else
         echo "-- $(t 'System services:') $(t '%s rated UNSAFE, no new ones' "$(grep -c . <<<"$teraz")")"
     fi
+    [ -f "$plik" ] && teraz=$(sort -u - "$plik" <<<"$teraz")
     echo "$teraz" | do_pliku_wlasciciela "$plik"
 }
 
