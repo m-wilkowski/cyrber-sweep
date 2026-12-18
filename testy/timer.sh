@@ -66,4 +66,24 @@ rm -f "$S/gh.log"
 env -u GITHUB_TOKEN bash -c 'id() { [ "${1:-}" = -u ] && echo 0 || command id "$@"; }; gh() { echo "$*" >>"$S/gh.log"; }
     S=$1; . "$2/wspolne.sh"' _ "$S" "$L" >/dev/null 2>&1
 [ ! -e "$S/gh.log" ] && ok "T9 root bez gh auth token" || zle "T9: $(cat "$S/gh.log")"
+# T10. Kroki 5-6 z timera idą jako właściciel: root widział inne PATH, flatpaki i wtyczki, więc 18.12.2026
+#      zgłosił agy, claude i ~/.codex jako pozostałości. Root przepuszcza wiersze procesu właściciela:
+#      \x1e tylko do logu, \x1d tylko na ekran (nagłówki), \x1f do podsumowania.
+env HOME="$S/dom" LOG="$S/log10" PODSUMOWANIE="$S/pods10" MODULY="$L" bash -c 'set -u; S=$2; for m in "$1"/*.sh; do . "$m"; done
+    PKEXEC_UID=1000
+    jako_wlasciciel() { echo "$* ${W_DO_LOGU:-} ${XDG_RUNTIME_DIR:-}" >"$S/jako10"; printf "ekran\n\x1elog\n\x1dnaglowek\n\x1fuwaga\tSieć\twolno\t\t\n"; }
+    do_logu kroki_jako_wlasciciela' _ "$L" "$S" >"$S/ekran10" 2>&1
+grep -qx ekran "$S/ekran10" && grep -qx naglowek "$S/ekran10" && ! grep -q log "$S/ekran10" &&
+    grep -qx ekran "$S/log10" && grep -qx log "$S/log10" && ! grep -q naglowek "$S/log10" &&
+    grep -qP '^uwaga\tSieć\twolno' "$S/pods10" && grep -q -- '--owner-steps 1 /run/user/1000$' "$S/jako10" &&
+    ok "T10 kroki 5-6 jako właściciel" || zle "T10: ekran $(cat "$S/ekran10") | log $(cat "$S/log10") | $(cat "$S/pods10" "$S/jako10" 2>&1)"
+# T11. Proces właściciela oznacza wiersze dla roota: nagłówki kroków na ekran, ich wersję do logu,
+#      wynik() jako \x1f na końcu.
+env HOME="$S/dom" LOG=/dev/null PODSUMOWANIE="$S/pods11" bash -c 'set -u; for m in "$1"/*.sh; do . "$m"; done
+    krok_nieuzywanych() { echo ekran5; wynik info Nieużywane brak; }; krok_propozycji() { echo ekran6; }
+    W_DO_LOGU=1 kroki_wlasciciela' _ "$L" >"$S/wyj11" 2>&1
+grep -qx ekran5 "$S/wyj11" && grep -qx ekran6 "$S/wyj11" && grep -qP '^\x1finfo\tNieużywane\tbrak' "$S/wyj11" &&
+    grep -qP '^\x1e━━ 5/6 ' "$S/wyj11" && grep -qP '^\x1e━━ 6/6 ' "$S/wyj11" && grep -qP '^\x1d.*━━' "$S/wyj11" &&
+    ! grep -qvP '^(\x1e|\x1d|\x1f|ekran5$|ekran6$)' "$S/wyj11" &&
+    ok "T11 proces właściciela oznacza wiersze" || zle "T11: $(cat -A "$S/wyj11")"
 exit $wynik

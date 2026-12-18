@@ -1818,3 +1818,6 @@ msgstr "usunąłby"
 
 msgid "would move to quarantine for %s days"
 msgstr "przeniósłby do kwarantanny na %s dni"
+
+msgid "steps 5 and 6 run as the owner ended with an error"
+msgstr "kroki 5 i 6 uruchomione jako właściciel zakończyły się błędem"

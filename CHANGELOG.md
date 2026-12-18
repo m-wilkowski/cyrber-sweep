@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Przebieg z timera robi kroki 5 i 6 jako właściciel (`runuser`), więc daje te same wyniki co przebieg ręczny; jako root nie widział `~/.local/bin`, flatpaków użytkownika ani wtyczek i zgłaszał np. agy, claude i `~/.codex` jako pozostałości.
+
 - Przebieg z timera sprawdza usługi użytkownika przez jego magistralę zamiast `systemctl --user -M`, które w usłudze timera kończyło się „Bad message” i dwiema odmowami SELinux `systemd → initrc_t`.
 
 ## 0.4.3 (18.12.2026)
