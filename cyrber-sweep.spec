@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.3
+Version:        0.4.4
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Fri Dec 18 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.4-1
+- Timer checks user services through the owner's bus (SELinux denials)
+- Timer runs steps 5 and 6 as the owner, same results as a manual run
+
 * Fri Dec 18 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.3-1
 - UNSAFE note only for services never seen before
 - Flatpaks installed by update counted in the step 1 summary
