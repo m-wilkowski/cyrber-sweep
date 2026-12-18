@@ -206,7 +206,7 @@ swieze_metadane_dnf() {
 # więc błąd podaje przyczynę od flatpaka. Chwilowe awarie (07.12.2026 rejestr Fedory) mijają po kilku
 # sekundach, więc błąd zostaje dopiero po trzech próbach.
 aktualizuj_flatpaki() {
-    local flatpaki przyczyna start=$EPOCHREALTIME plik proba kod ref
+    local flatpaki przyczyna start=$EPOCHREALTIME plik proba kod ref przed nowe n
     command -v flatpak >/dev/null || return 0
     if [ "${PLAN:-0}" -eq 1 ]; then pokaz "-- flatpak remote-ls --updates"; else pokaz "-- flatpak update"; fi
     plik=$(mktemp -t sweep-flatpak.XXXXXX)
@@ -223,10 +223,17 @@ aktualizuj_flatpaki() {
         while read -r ref; do pozycja "↑" "${ref%%/*}" flatpak; done <<<"$flatpaki"
         SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d to update' '%d to update' "$(grep -c . <<<"$flatpaki")")"
     elif [ -n "$flatpaki" ]; then
+        # Update doinstalowuje powiązane rozszerzenia (GL, kodeki), których remote-ls nie wymienia,
+        # a pobranie ich potrafi zająć minuty, więc podsumowanie i log liczą je osobno.
+        przed=$(flatpak list --columns=ref | sort)
         flatpak update -y || blad "flatpak update"
+        nowe=$(comm -13 <(echo "$przed") <(flatpak list --columns=ref | sort))
         # Wynik flatpaka widać tylko na ekranie, więc log dostaje listę, jak przy dnf.
-        { echo "-- flatpak update"; sed 's/^/   /' <<<"$flatpaki"; } | tylko_do_logu
-        SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$(grep -c . <<<"$flatpaki")" '%d update' '%d updates' "$(grep -c . <<<"$flatpaki")")"
+        { echo "-- flatpak update"; sed 's/^/   /' <<<"$flatpaki"; [ -z "$nowe" ] || sed 's/^/   + /' <<<"$nowe"; } | tylko_do_logu
+        n=$(grep -c . <<<"$flatpaki")
+        SYSTEM_OPIS="$SYSTEM_OPIS, flatpak: $(tn "$n" '%d update' '%d updates' "$n")"
+        n=$(grep -c . <<<"$nowe")
+        [ "$n" -eq 0 ] || SYSTEM_OPIS="$SYSTEM_OPIS, $(tn "$n" '%d new install' '%d new installs' "$n")"
     else
         echo "   $(t 'No updates.')"
         SYSTEM_OPIS="$SYSTEM_OPIS, $(t 'flatpak unchanged')"

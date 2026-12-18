@@ -3,6 +3,7 @@
 ## Nieopublikowane
 
 - Uwaga o nowych usługach z oceną UNSAFE nie wraca dla usług, które działają tylko czasem (packagekit, usbmuxd, user@0), bo sweep pamięta wszystkie usługi widziane we wcześniejszych przebiegach.
+- Krok 1 liczy w podsumowaniu flatpaki, które `flatpak update` doinstalował jako powiązane rozszerzenia (GL, kodeki), a log wymienia je jako `+ ref`.
 
 ## 0.4.2 (17.12.2026)
 

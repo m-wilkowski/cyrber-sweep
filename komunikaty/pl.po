@@ -435,6 +435,12 @@ msgstr[0] "%d aktualizacja"
 msgstr[1] "%d aktualizacje"
 msgstr[2] "%d aktualizacji"
 
+msgid "%d new install"
+msgid_plural "%d new installs"
+msgstr[0] "%d nowa instalacja"
+msgstr[1] "%d nowe instalacje"
+msgstr[2] "%d nowych instalacji"
+
 msgid "%d package"
 msgid_plural "%d packages"
 msgstr[0] "%d pakiet"
