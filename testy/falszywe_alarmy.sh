@@ -51,6 +51,13 @@ grep -q 'BLAD: .*chwilowy' <<<"$out" && [ "$(cat "$T/proby")" = 3 ] && ok "7a4 f
 #      a którą, pokazał dopiero flatpak history.
 nowy; out=$(uruchom "UDANA=1; $atrapa_flatpak; SYSTEM_OPIS=''; aktualizuj_flatpaki")
 grep -q 'app/x' "$T/log" && ok "7a5 flatpak: zaktualizowane w logu" || zle "7a5: $(cat "$T/log" 2>/dev/null)"
+# 7a6. Podsumowanie i log liczą też refy, które flatpak update doinstalował (18.12.2026 wróciło 6 rozszerzeń
+#      GL i kodeków, a podsumowanie mówiło tylko „flatpak: 6 aktualizacji”).
+nowy; printf 'app/x/x86_64/stable\n' >"$T/lista"
+out=$(uruchom 'flatpak() { case $1 in remote-ls) echo app/x ;; list) cat "$T/lista" ;;
+    update) printf "runtime/GL/x86_64/26.08\nruntime/GL/x86_64/25.08\n" >>"$T/lista" ;; esac; }; SYSTEM_OPIS=""; aktualizuj_flatpaki; echo "$SYSTEM_OPIS"')
+grep -q 'flatpak: 1 aktualizacja, 2 nowe instalacje' <<<"$out" && grep -q '+ runtime/GL/x86_64/25.08' "$T/log" &&
+    ok "7a6 flatpak: nowe instalacje w podsumowaniu i logu" || zle "7a6: $out | $(cat "$T/log" 2>/dev/null)"
 nowy; mkdir -p "$T/npm/lib/node_modules"
 out=$(uruchom 'NPM_PREFIX=$T/npm; npm() { echo "{\"error\": {\"code\": \"ENOTFOUND\"}}"; return 1; }; aktualizuj_npm')
 grep -q BLAD <<<"$out" && ok "7b npm: awaria outdated zgłoszona" || zle "7b npm: awaria outdated jako aktualne"
