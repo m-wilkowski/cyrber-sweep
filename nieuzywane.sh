@@ -427,17 +427,18 @@ naglowek_propozycji() { krok "6/6 $(t Suggestions)" "$(t 'changes worth consider
 # użytkownika i nie wczytuje wtyczek z ~, więc 18.12.2026 zgłosił agy, claude i ~/.codex jako pozostałości.
 # Root uruchamia je jako właściciel (sweep --owner-steps) i przepuszcza jego wiersze przez do_logu,
 # a wiersze ze znacznikiem \x1f dopisuje do podsumowania. Niczego z nich nie wykonuje.
+# Potok, nie < <(...): podstawienie procesu zmienia $!, a do_logu czeka przez `wait $!` na awk z logiem.
 kroki_jako_wlasciciela() {
-    local linia
     zakoncz_krok
-    while IFS= read -r linia; do
-        case $linia in
-            $'\x1f'*) printf '%s\n' "${linia#?}" >>"$PODSUMOWANIE" ;;
-            *) printf '%s\n' "$linia" ;;
-        esac
-    done < <(XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$PKEXEC_UID/bus" \
-        W_DO_LOGU=1 jako_wlasciciel bash "$MODULY/sweep" --owner-steps 2>&1)
-    wait $! || blad "$(t 'steps 5 and 6 run as the owner ended with an error')"
+    XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$PKEXEC_UID/bus" \
+        W_DO_LOGU=1 jako_wlasciciel bash "$MODULY/sweep" --owner-steps 2>&1 |
+        while IFS= read -r linia; do
+            case $linia in
+                $'\x1f'*) printf '%s\n' "${linia#?}" >>"$PODSUMOWANIE" ;;
+                *) printf '%s\n' "$linia" ;;
+            esac
+        done
+    [ "${PIPESTATUS[0]}" -eq 0 ] || blad "$(t 'steps 5 and 6 run as the owner ended with an error')"
 }
 # kroki_wlasciciela: strona właściciela; log przebiegu ma root, więc własny log idzie na końcu jako \x1e.
 kroki_wlasciciela() {
