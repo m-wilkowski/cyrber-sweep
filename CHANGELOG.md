@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Przebieg z timera sprawdza usługi użytkownika przez jego magistralę zamiast `systemctl --user -M`, które w usłudze timera kończyło się „Bad message” i dwiema odmowami SELinux `systemd → initrc_t`.
+
 ## 0.4.3 (18.12.2026)
 
 - Uwaga o nowych usługach z oceną UNSAFE nie wraca dla usług, które działają tylko czasem (packagekit, usbmuxd, user@0), bo sweep pamięta wszystkie usługi widziane we wcześniejszych przebiegach.

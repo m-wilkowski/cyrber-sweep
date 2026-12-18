@@ -190,7 +190,10 @@ odmierz() {
 UID_WLASCICIELA=${PKEXEC_UID:-$(id -u)}
 systemctl_uz() {
     if [ "$(id -u)" -eq 0 ] && [ -n "${PKEXEC_UID:-}" ]; then
-        systemctl --user -M "$(id -nu "$PKEXEC_UID")@" "$@"
+        # Nie -M UŻYTKOWNIK@: systemd uruchamia wtedy jednostkę pośredniczącą, a w usłudze timera SELinux
+        # nie pozwala mu pisać do jej potoku (init_t → initrc_t) i polecenie kończy się „Bad message”.
+        XDG_RUNTIME_DIR="/run/user/$PKEXEC_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$PKEXEC_UID/bus" \
+            jako_wlasciciel systemctl --user "$@"
     else
         systemctl --user "$@"
     fi

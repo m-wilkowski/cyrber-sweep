@@ -50,4 +50,11 @@ ln -sf "$T/cel" "$T/.blokada"; out=$(uruchom 'zablokuj "$T"; readlink "/proc/$BA
 nowy; ln -s "$T/nie-istnieje" "$T/.blokada"; uruchom 'zablokuj "$T"' >/dev/null
 [ ! -e "$T/nie-istnieje" ] && ok "B6 blokada nie idzie przez dowiązanie" || zle "B6 root założył plik przez dowiązanie"
 
+# B7. Usługi użytkownika root sprawdza jako właściciel przez jego magistralę, a nie przez -M UŻYTKOWNIK@:
+#     -M każe systemd uruchomić jednostkę pośredniczącą, a SELinux nie pozwala mu pisać do potoku
+#     usługi timera (init_t → initrc_t), więc 18.12.2026 is-active kończyło się „Bad message”.
+nowy; uruchom 'systemctl() { echo "${JAKO:-root} ${XDG_RUNTIME_DIR:-} $*" >>"$T/sc"; }; systemctl_uz is-active --quiet x.service' >/dev/null
+grep -q "^wlasciciel /run/user/$(id -u) --user is-active --quiet x.service$" "$T/sc" 2>/dev/null &&
+    ok "B7 systemctl --user jako właściciel bez -M" || zle "B7: $(cat "$T/sc" 2>&1)"
+
 exit $wynik
