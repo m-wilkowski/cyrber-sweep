@@ -2,6 +2,10 @@
 
 ## Nieopublikowane
 
+## 0.4.5 (18.12.2026)
+
+- Krok 4 zgłasza odmowy SELinux od poprzedniego przebiegu zamiast z ostatniej doby, więc każdą odmowę pokazuje raz, a uwaga podaje polecenie `journalctl` z tym samym oknem, które działa bez sudo.
+
 ## 0.4.4 (18.12.2026)
 
 - Przebieg z timera robi kroki 5 i 6 jako właściciel (`runuser`), więc daje te same wyniki co przebieg ręczny; jako root nie widział `~/.local/bin`, flatpaków użytkownika ani wtyczek i zgłaszał np. agy, claude i `~/.codex` jako pozostałości.
