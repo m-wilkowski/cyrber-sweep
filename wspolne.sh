@@ -152,7 +152,9 @@ wykres() {
 # z jednego IP, a przebieg robi ich kilkanaście (17.11.2026 testy wyczerpały limit, 403). Token z gh
 # podnosi limit do 5000 i idzie tylko do api.github.com. Bez export, bo token ma uprawnienia repo
 # i workflow, a dziedziczyłyby go skrypty postinstall z npm i programy uruchamiane przez wtyczki.
-if [ -z "${GITHUB_TOKEN:-}" ] && command -v gh >/dev/null; then
+# Root (timer) nie pyta gh: gh szuka tokenu w keyringu przez sesyjną magistralę dbus, a bez niej
+# autostart uruchamia dbus-daemon roota, którego SELinux blokuje na plikach usług flatpaków.
+if [ -z "${GITHUB_TOKEN:-}" ] && [ "$(id -u)" -ne 0 ] && command -v gh >/dev/null; then
     GITHUB_TOKEN=$(gh auth token 2>/dev/null)
 fi
 github_api() {
