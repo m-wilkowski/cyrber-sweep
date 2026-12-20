@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.6 (20.12.2026)
+
 - Krok 4 sprawdza strony z nowego klucza `STRONY`: uwaga, gdy strona nie odpowiada (z powodem z curl, po drugiej próbie), zwraca kod spoza 2xx i 3xx albo jej certyfikat TLS wygasa za mniej niż 21 dni; bez internetu kontrola jest pomijana.
 - Krok 4 ostrzega w części o sieci, gdy klucz Tailscale wygasa za mniej niż 7 dni albo już wygasł, z poleceniem `tailscale up --force-reauth`.
 - Przy `ANALIZA_AI=claude` krok 4 sprawdza, czy Claude Code właściciela jest zalogowany, i bez logowania daje uwagę z poleceniem `claude auth login`, zamiast cicho pomijać opisy AI.
