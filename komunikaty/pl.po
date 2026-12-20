@@ -1857,3 +1857,9 @@ msgstr "odpowiada %s z %s, certyfikaty ważne co najmniej %s dni (%s)"
 
 msgid "sweep: %s, line %s: STRONY is a list of https:// addresses"
 msgstr "sweep: %s, wiersz %s: STRONY to lista adresów https://"
+
+msgid "the Tailscale key expires %s, in %s days: tailscale up --force-reauth"
+msgstr "klucz Tailscale wygasa %s, za %s dni: tailscale up --force-reauth"
+
+msgid "the Tailscale key expired %s: tailscale up --force-reauth"
+msgstr "klucz Tailscale wygasł %s: tailscale up --force-reauth"
