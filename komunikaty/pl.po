@@ -1827,3 +1827,33 @@ msgstr "przeniósłby do kwarantanny na %s dni"
 
 msgid "steps 5 and 6 run as the owner ended with an error"
 msgstr "kroki 5 i 6 uruchomione jako właściciel zakończyły się błędem"
+
+msgid "Websites"
+msgstr "Strony"
+
+msgid "websites"
+msgstr "strony"
+
+msgid "Skipped: no internet connection."
+msgstr "Pominięte: brak połączenia z internetem."
+
+msgid "%s does not respond: %s (curl -I %s)"
+msgstr "%s nie odpowiada: %s (curl -I %s)"
+
+msgid "no answer"
+msgstr "brak odpowiedzi"
+
+msgid "%s answers with HTTP code %s (curl -I %s)"
+msgstr "%s odpowiada kodem HTTP %s (curl -I %s)"
+
+msgid "%s: could not read the TLS certificate"
+msgstr "%s: nie udało się odczytać certyfikatu TLS"
+
+msgid "%s: TLS certificate expires %s, in %s days"
+msgstr "%s: certyfikat TLS wygasa %s, za %s dni"
+
+msgid "%s of %s respond, certificates valid for at least %s days (%s)"
+msgstr "odpowiada %s z %s, certyfikaty ważne co najmniej %s dni (%s)"
+
+msgid "sweep: %s, line %s: STRONY is a list of https:// addresses"
+msgstr "sweep: %s, wiersz %s: STRONY to lista adresów https://"

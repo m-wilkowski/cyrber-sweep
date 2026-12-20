@@ -223,9 +223,10 @@ SCRUB_DNI=35     # starszy wynik btrfs scrub to uwaga
 POMIJANE_SPOZA_REPO=()  # RPM-y spoza repozytoriów, których krok 5 nie zgłasza (poza pakietami wtyczek)
 POMIJANE_OBRAZY=()      # obrazy Podmana (REPOZYTORIUM:TAG), których krok 5 nie zgłasza jako nieużywanych
 POMIJANE_NPM=()         # globalne pakiety npm, których krok 2 nie aktualizuje
+STRONY=()               # adresy https, których dostępność i certyfikat TLS sprawdza krok 4
 # JEZYK (pl, en) czyta ustaw_jezyk na końcu modułu; --config pokazuje język, który obowiązuje.
 KLUCZE_KONFIGURACJI=(JEZYK KATALOGI_PROJEKTOW WYJATKI_HIGIENY NPM_PREFIX HIGIENA_DNI BATERIA_MIN SCRUB_DNI
-    POMIJANE_SPOZA_REPO POMIJANE_OBRAZY POMIJANE_NPM ANALIZA_AI)
+    POMIJANE_SPOZA_REPO POMIJANE_OBRAZY POMIJANE_NPM ANALIZA_AI STRONY)
 
 # wczytaj_konfiguracje: wartości z pliku; błędny wiersz to komunikat i kod 2.
 wczytaj_konfiguracje() {
@@ -259,6 +260,14 @@ wczytaj_konfiguracje() {
             KATALOGI_PROJEKTOW)
                 read -ra KATALOGI_PROJEKTOW <<<"$wartosc"
                 KATALOGI_PROJEKTOW=("${KATALOGI_PROJEKTOW[@]/#\~/$HOME}") ;;
+            STRONY)
+                # Adres trafia do curl i openssl, więc tylko https i znaki adresu bez znaków powłoki.
+                read -ra STRONY <<<"$wartosc"
+                local adres
+                for adres in "${STRONY[@]}"; do
+                    [[ $adres =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/%?=\&-]*)?$ ]] ||
+                        { echo "$(t 'sweep: %s, line %s: STRONY is a list of https:// addresses' "$PLIK_KONFIGURACJI" "$nr")" >&2; return 2; }
+                done ;;
             WYJATKI_HIGIENY|POMIJANE_SPOZA_REPO|POMIJANE_OBRAZY|POMIJANE_NPM)
                 # shellcheck disable=SC2229 # read do zmiennej o nazwie z klucza
                 read -ra "$klucz" <<<"$wartosc" ;;

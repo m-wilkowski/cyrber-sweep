@@ -670,6 +670,7 @@ stan_systemu() {
     t=$EPOCHREALTIME; kontrola_zaleznosci; odmierz "$(t dependencies)" "$t"
     blok "$(t Network)"
     t=$EPOCHREALTIME; raport_sieci; odmierz "$(t network)" "$t"
+    if [ ${#STRONY[@]} -gt 0 ]; then t=$EPOCHREALTIME; kontrola_stron; odmierz "$(t websites)" "$t"; fi
     blok "$(t 'Updates to do by hand')"
     raport_recznych
     echo

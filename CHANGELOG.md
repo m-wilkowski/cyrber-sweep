@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Krok 4 sprawdza strony z nowego klucza `STRONY`: uwaga, gdy strona nie odpowiada (z powodem z curl, po drugiej próbie), zwraca kod spoza 2xx i 3xx albo jej certyfikat TLS wygasa za mniej niż 21 dni; bez internetu kontrola jest pomijana.
+
 ## 0.4.5 (18.12.2026)
 
 - Krok 4 zgłasza odmowy SELinux od poprzedniego przebiegu zamiast z ostatniej doby, więc każdą odmowę pokazuje raz, a uwaga podaje polecenie `journalctl` z tym samym oknem, które działa bez sudo.

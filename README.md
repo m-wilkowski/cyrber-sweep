@@ -92,6 +92,7 @@ Plik `~/.config/cyrber-sweep/config` zawiera wiersze `KLUCZ=wartość`, a `#` za
 | `POMIJANE_SPOZA_REPO` | puste | pakiety RPM spoza repozytoriów, których krok 5 nie zgłasza |
 | `POMIJANE_OBRAZY` | puste | obrazy Podmana (`REPOZYTORIUM:TAG`), których krok 5 nie zgłasza |
 | `POMIJANE_NPM` | puste | globalne pakiety npm, których krok 2 nie aktualizuje |
+| `STRONY` | puste | adresy `https://`, dla których krok 4 sprawdza kod HTTP i termin certyfikatu TLS (uwaga poniżej 21 dni) |
 | `BINARKA_GITHUB` | sześć narzędzi bezpieczeństwa | `POLECENIE WŁAŚCICIEL/REPO WZORZEC`, wiersz można powtarzać |
 
 Przykład:
@@ -99,6 +100,7 @@ Przykład:
 ```
 KATALOGI_PROJEKTOW=~ ~/projekty
 WYJATKI_HIGIENY=ms-playwright moj-projekt
+STRONY=https://example.com https://example.org/health
 BINARKA_GITHUB=scc boyter/scc ^scc_Linux_x86_64\.tar\.gz$
 ```
 
