@@ -251,5 +251,15 @@ nowy; out=$(tailscale_za 30)
 grep -q Tailscale "$T/pods" && zle "U34b klucz ważny 30 dni dał uwagę: $(cat "$T/pods")" || ok "U34b klucz ważny 30 dni bez uwagi"
 nowy; out=$(tailscale_za brak)
 grep -q Tailscale "$T/pods" && zle "U34c klucz bez terminu dał uwagę: $(cat "$T/pods")" || ok "U34c klucz bez terminu bez uwagi"
+# U35. Zdrowie: przy ANALIZA_AI=claude Claude Code bez logowania (decyzja Michała 20.12.2026). Analiza spraw
+# biegnie w tle po podsumowaniu, więc bez tej uwagi wygasłe logowanie kończyło się samym brakiem opisów AI.
+nowy; out=$(uruchom 'ANALIZA_AI=claude; timeout() { shift; "$@"; }; claude() { [ "$*" = "auth status --json" ] && echo "{\"loggedIn\": false}"; }; kontrola_logowania_ai')
+sprawdz "U35a Claude Code niezalogowany" '^uwaga\tZdrowie\t.*claude auth login'
+nowy; out=$(uruchom 'ANALIZA_AI=claude; timeout() { shift; "$@"; }; claude() { return 127; }; kontrola_logowania_ai')
+sprawdz "U35b claude nie odpowiada" '^uwaga\tZdrowie\t.*claude auth login'
+nowy; out=$(uruchom 'ANALIZA_AI=claude; timeout() { shift; "$@"; }; claude() { [ "$*" = "auth status --json" ] && printf "{\n  \"loggedIn\": true\n}\n"; }; kontrola_logowania_ai')
+[ ! -s "$T/pods" ] && ok "U35c zalogowany bez uwagi" || zle "U35c: $out | $(cat "$T/pods")"
+nowy; out=$(uruchom 'ANALIZA_AI=; claude() { return 1; }; kontrola_logowania_ai')
+[ -z "$out" ] && [ ! -s "$T/pods" ] && ok "U35d bez ANALIZA_AI nic" || zle "U35d: $out"
 
 rm -rf "$S"/t.*; exit $wynik

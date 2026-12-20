@@ -568,6 +568,7 @@ kontrola_zdrowia() {
     echo
     kontrola_dziennika
     echo
+    if [ "$ANALIZA_AI" = claude ]; then kontrola_logowania_ai; echo; fi
     # / i /home to zwykle ten sam btrfs; df wypisywał go dwa razy.
     df -B1 --output=source,avail,size,target / /home 2>/dev/null | awk 'NR > 1 && !w[$1]++ { print $4, $2, $3 }' |
         while read -r cel wolne calosc; do
