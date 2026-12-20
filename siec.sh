@@ -169,16 +169,27 @@ raport_sieci() {
     resolvectl status "$urz_lacza" 2>/dev/null | grep -q '+DNSOverTLS' && dns="$dns, DNS over TLS"
     echo "   DNS: ${dns:-$(t unknown)}"
 
-    local ts=""
+    # Druga linia od pythona: termin klucza (KeyExpiry), gdy węzeł go ma; po terminie laptop wypada z tailnetu.
+    local ts="" klucz_ts=""
     command -v tailscale >/dev/null &&
-        ts=$(tailscale status --json 2>/dev/null | DZIALA="$(t running)" ZATRZYMANY="$(t stopped)" LOGOWANIE="$(t 'needs login')" python3 -c '
+        { read -r ts; read -r klucz_ts; } < <(tailscale status --json 2>/dev/null | DZIALA="$(t running)" ZATRZYMANY="$(t stopped)" LOGOWANIE="$(t 'needs login')" python3 -c '
 import json, os, sys
 d = json.load(sys.stdin)
 stan = d.get("BackendState", "?")
 nazwa = (d.get("CurrentTailnet") or {}).get("Name")
 opis = {"Running": os.environ["DZIALA"], "Stopped": os.environ["ZATRZYMANY"], "NeedsLogin": os.environ["LOGOWANIE"]}.get(stan, stan)
-print(opis + (" (" + nazwa + ")" if stan == "Running" and nazwa else ""))' 2>/dev/null)
+print(opis + (" (" + nazwa + ")" if stan == "Running" and nazwa else ""))
+print((d.get("Self") or {}).get("KeyExpiry", ""))' 2>/dev/null)
     echo "   VPN: ${vpn[*]:-$(t none)}${ts:+; Tailscale: $ts}"
+    local koniec_ts dni_ts
+    if [ -n "$klucz_ts" ] && koniec_ts=$(date -d "$klucz_ts" +%s 2>/dev/null); then
+        dni_ts=$(( (koniec_ts - $(date +%s)) / 86400 ))
+        if [ "$koniec_ts" -lt "$(date +%s)" ]; then
+            uwaga "$(t 'the Tailscale key expired %s: tailscale up --force-reauth' "$(date -d "@$koniec_ts" "+$FORMAT_DNIA")")"
+        elif [ "$dni_ts" -lt 7 ]; then
+            uwaga "$(t 'the Tailscale key expires %s, in %s days: tailscale up --force-reauth' "$(date -d "@$koniec_ts" "+$FORMAT_DNIA")" "$dni_ts")"
+        fi
+    fi
 
     local meta
     meta=$(curl -fsS --max-time 10 -H 'Referer: https://speed.cloudflare.com/' https://speed.cloudflare.com/meta 2>/dev/null |

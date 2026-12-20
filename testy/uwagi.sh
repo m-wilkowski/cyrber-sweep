@@ -231,5 +231,25 @@ nowy; out=$(strony 000 60 'nmcli() { echo none; }; sleep() { :; }')
 [ ! -s "$T/pods" ] && ok "U33e bez internetu kontrola pominięta bez uwagi" || zle "U33e: $out | $(cat "$T/pods")"
 nowy; out=$(uruchom 'STRONY=(); curl() { echo 200; }; kontrola_stron')
 [ -z "$out" ] && [ ! -s "$T/pods" ] && ok "U33f bez STRONY nic nie wypisuje" || zle "U33f: $out"
+# U34. Sieć: klucz Tailscale wygasa za mniej niż 7 dni (decyzja Michała 20.12.2026); po wygaśnięciu laptop
+# wypada z tailnetu bez ostrzeżenia. Atrapy łącza jak w falszywe_alarmy.sh, tailscale z KeyExpiry za podaną liczbę dni.
+tailscale_za() {  # tailscale_za DNI|brak: raport_sieci z kluczem wygasającym za DNI dni albo bez daty
+    local klucz=""
+    [ "$1" != brak ] && klucz=', "KeyExpiry": "'"$(date -u -d "+$1 days" +%Y-%m-%dT%H:%M:%SZ)"'"'
+    BEZ_PREDKOSCI=1 uruchom 'nmcli() { case "$*" in
+        "-t -f NAME,TYPE,DEVICE connection show --active") echo "Kabel:802-3-ethernet:eth9" ;;
+        "networking connectivity check") echo full ;; esac; }
+    ping() { printf "10 packets transmitted, 10 received, 0%% packet loss\nrtt min/avg/max/mdev = 1.0/5.0/9.0/1.0 ms\n"; }
+    resolvectl() { return 0; }; journalctl() { :; }; curl() { return 7; }
+    tailscale() { echo '"'"'{"BackendState": "Stopped", "Self": {"HostName": "laptop"'"$klucz"'}}'"'"'; }; raport_sieci'
+}
+nowy; out=$(tailscale_za 3)
+sprawdz "U34a klucz Tailscale wygasa za 3 dni" "^uwaga\tSieć\t.*Tailscale.*$(date -d '+3 days' +%d.%m)"
+nowy; out=$(tailscale_za -2)
+sprawdz "U34d klucz Tailscale już wygasł" "^uwaga\tSieć\t.*Tailscale.*$(date -d '-2 days' +%d.%m)"
+nowy; out=$(tailscale_za 30)
+grep -q Tailscale "$T/pods" && zle "U34b klucz ważny 30 dni dał uwagę: $(cat "$T/pods")" || ok "U34b klucz ważny 30 dni bez uwagi"
+nowy; out=$(tailscale_za brak)
+grep -q Tailscale "$T/pods" && zle "U34c klucz bez terminu dał uwagę: $(cat "$T/pods")" || ok "U34c klucz bez terminu bez uwagi"
 
 rm -rf "$S"/t.*; exit $wynik
