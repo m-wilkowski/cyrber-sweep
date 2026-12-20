@@ -50,6 +50,18 @@ filtr_ai() {
             byl[$1] = 1; print }'
 }
 
+# kontrola_logowania_ai: przy ANALIZA_AI=claude krok 4 sprawdza logowanie Claude Code właściciela.
+# Analiza biegnie w tle po podsumowaniu, więc wygasłe logowanie dawało tylko brak opisów AI, bez powodu.
+kontrola_logowania_ai() {
+    [ "$ANALIZA_AI" = claude ] || return 0
+    if jako_wlasciciel timeout 20 claude auth status --json 2>/dev/null | grep -q '"loggedIn": *true'; then
+        echo "-- $(t 'Claude Code for the AI analysis: logged in')"
+    else
+        echo "-- $(t 'Claude Code for the AI analysis:')"
+        uwaga_stanu Zdrowie "$(t 'Claude Code is not logged in, the AI analysis of issues will not run: claude auth login')"
+    fi
+}
+
 # analiza_ai: w tle, bez roota (claude i jego logowanie należą do właściciela); w trakcie leży plik .trwa.
 analiza_ai() {
     local cel="$KATALOG_LOGOW/uwagi-ai.tsv" uwagi="$KATALOG_LOGOW/uwagi.tsv"

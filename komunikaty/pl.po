@@ -1863,3 +1863,12 @@ msgstr "klucz Tailscale wygasa %s, za %s dni: tailscale up --force-reauth"
 
 msgid "the Tailscale key expired %s: tailscale up --force-reauth"
 msgstr "klucz Tailscale wygasł %s: tailscale up --force-reauth"
+
+msgid "Claude Code for the AI analysis: logged in"
+msgstr "Claude Code do analizy AI: zalogowany"
+
+msgid "Claude Code for the AI analysis:"
+msgstr "Claude Code do analizy AI:"
+
+msgid "Claude Code is not logged in, the AI analysis of issues will not run: claude auth login"
+msgstr "Claude Code nie jest zalogowany, analiza spraw przez AI się nie uruchomi: claude auth login"
