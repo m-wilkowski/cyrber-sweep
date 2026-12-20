@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Kontrola logowania Claude Code w kroku 4 nie daje już fałszywej uwagi „nie jest zalogowany”, gdy sweep działa w terminalu: `claude` czekał na terminal i po 20 s ginął bez odpowiedzi.
+
 ## 0.4.6 (20.12.2026)
 
 - Krok 4 sprawdza strony z nowego klucza `STRONY`: uwaga, gdy strona nie odpowiada (z powodem z curl, po drugiej próbie), zwraca kod spoza 2xx i 3xx albo jej certyfikat TLS wygasa za mniej niż 21 dni; bez internetu kontrola jest pomijana.

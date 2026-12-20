@@ -261,5 +261,10 @@ nowy; out=$(uruchom 'ANALIZA_AI=claude; timeout() { shift; "$@"; }; claude() { [
 [ ! -s "$T/pods" ] && ok "U35c zalogowany bez uwagi" || zle "U35c: $out | $(cat "$T/pods")"
 nowy; out=$(uruchom 'ANALIZA_AI=; claude() { return 1; }; kontrola_logowania_ai')
 [ -z "$out" ] && [ ! -s "$T/pods" ] && ok "U35d bez ANALIZA_AI nic" || zle "U35d: $out"
+# U35e. Sweep w terminalu: timeout puszcza claude w tle, a claude czytający terminal stawał na SIGTTIN
+# i po 20 s kończył bez odpowiedzi, co dawało fałszywą uwagę o braku logowania (20.12.2026).
+nowy; mkdir "$T/bin"; printf '#!/bin/bash\ncat >/dev/null\necho "{\\"loggedIn\\": true}"\n' >"$T/bin/claude"; chmod +x "$T/bin/claude"
+out=$(L=$L PATH="$T/bin:$PATH" python3 -I -c 'import pty, sys; pty.spawn(sys.argv[1:])' bash -c "$(declare -f uruchom); uruchom 'ANALIZA_AI=claude; timeout() { shift; command timeout 3 \"\$@\"; }; kontrola_logowania_ai'")
+[ ! -s "$T/pods" ] && ok "U35e zalogowany w terminalu bez uwagi" || zle "U35e: $out | $(cat "$T/pods")"
 
 rm -rf "$S"/t.*; exit $wynik
