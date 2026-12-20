@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.5
+Version:        0.4.6
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Sun Dec 20 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.6-1
+- Step 4 checks websites from STRONY: response, HTTP code, TLS expiry
+- Warning when the Tailscale key expires within 7 days
+- Warning when the AI analysis login does not work
+
 * Fri Dec 18 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.5-1
 - SELinux check reports denials since the previous run, each one once
 
