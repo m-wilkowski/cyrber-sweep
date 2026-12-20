@@ -52,9 +52,10 @@ filtr_ai() {
 
 # kontrola_logowania_ai: przy ANALIZA_AI=claude krok 4 sprawdza logowanie Claude Code właściciela.
 # Analiza biegnie w tle po podsumowaniu, więc wygasłe logowanie dawało tylko brak opisów AI, bez powodu.
+# stdin z /dev/null: timeout puszcza claude w tle, a w terminalu odczyt stdin zatrzymuje go na SIGTTIN.
 kontrola_logowania_ai() {
     [ "$ANALIZA_AI" = claude ] || return 0
-    if jako_wlasciciel timeout 20 claude auth status --json 2>/dev/null | grep -q '"loggedIn": *true'; then
+    if jako_wlasciciel timeout 20 claude auth status --json </dev/null 2>/dev/null | grep -q '"loggedIn": *true'; then
         echo "-- $(t 'Claude Code for the AI analysis: logged in')"
     else
         echo "-- $(t 'Claude Code for the AI analysis:')"
