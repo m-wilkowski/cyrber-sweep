@@ -3,14 +3,14 @@
 # shellcheck shell=bash
 
 # Linie wyników w stałej kolejności, niezależnie od tego, który krok je zapisał.
-KOLEJNOSC_WYNIKOW="System Poprawki Narzędzia Sprzątanie Higiena Kopia Bezpieczeństwo Restart Zdrowie Zależności Sieć Do_ręcznej Nieużywane Propozycje Błędy"
+KOLEJNOSC_WYNIKOW="System Poprawki Narzędzia Sprzątanie Higiena Kopia Bezpieczeństwo Restart Zdrowie Zależności Sieć Strony Do_ręcznej Nieużywane Propozycje Błędy"
 
 # Moduły zapisują etykietę jako klucz z KOLEJNOSC_WYNIKOW, a ekran i log dostają ją w języku interfejsu.
 etykieta() {
     case $1 in
         System) t System ;; Poprawki) t 'Security fixes' ;; Narzędzia) t Tools ;; Sprzątanie) t Cleanup ;;
         Higiena) t Hygiene ;; Kopia) t Backup ;; Bezpieczeństwo) t Security ;; Restart) t Restart ;;
-        Zdrowie) t Health ;; Zależności) t Dependencies ;; Sieć) t Network ;; "Do ręcznej") t Manual ;;
+        Zdrowie) t Health ;; Zależności) t Dependencies ;; Sieć) t Network ;; Strony) t Websites ;; "Do ręcznej") t Manual ;;
         Nieużywane) t Unused ;; Propozycje) t Suggestions ;; Błędy) t Errors ;; *) printf '%s' "$1" ;;
     esac
 }

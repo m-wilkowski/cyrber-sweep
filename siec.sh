@@ -325,3 +325,43 @@ print("%s, %s (AS%s), %s %s" % (d["clientIp"], d.get("asOrganization", "?"), d.g
         wynik ok Sieć "$opis_wyniku"
     fi
 }
+
+# Strony z klucza STRONY: kod HTTP i termin certyfikatu TLS, oglądane z zewnątrz jak przez użytkownika.
+# 20.12.2026 produkcja CYRBER nie miała monitoringu dostępności stron, a laptop widzi je z zewnątrz, jak użytkownik.
+# Bez internetu kontrola się nie odbywa, bo każda strona dałaby fałszywą uwagę.
+kontrola_stron() {
+    [ ${#STRONY[@]} -eq 0 ] && return 0
+    blok "$(t Websites)"
+    case $(nmcli networking connectivity check 2>/dev/null) in
+        none|limited|portal) echo "   $(t 'Skipped: no internet connection.')"; return 0 ;;
+    esac
+    local adres host port kod powod koniec dni min="" najblizszy="" dobre=0
+    for adres in "${STRONY[@]}"; do
+        host=${adres#https://}; host=${host%%/*}; port=${host##*:}; host=${host%%:*}
+        [ "$port" = "$host" ] && port=443
+        # Kod HTTP z -w trafia na koniec wyjścia, a przed nim powód błędu curl (odmowa połączenia, zły certyfikat).
+        # Druga próba po 5 s: 20.12.2026 app i meet raz odmówiły połączenia, a chwilę później odpowiadały.
+        kod=$(curl -sS -o /dev/null --max-time 10 -w '%{http_code}' "$adres" 2>&1)
+        [ "${kod: -3}" = 000 ] && sleep 5 && kod=$(curl -sS -o /dev/null --max-time 10 -w '%{http_code}' "$adres" 2>&1)
+        powod=$(head -1 <<<"$kod" | sed -n 's/^curl: ([0-9]*) //p' | cut -c1-80) kod=${kod: -3}
+        if [ "$kod" = 000 ]; then
+            uwaga_stanu Strony "$(t '%s does not respond: %s (curl -I %s)' "$host" "${powod:-$(t 'no answer')}" "$adres")"; continue
+        elif ! [[ $kod =~ ^[23] ]]; then
+            uwaga_stanu Strony "$(t '%s answers with HTTP code %s (curl -I %s)' "$host" "$kod" "$adres")"; continue
+        fi
+        koniec=$(timeout 10 openssl s_client -connect "$host:$port" -servername "$host" </dev/null 2>/dev/null |
+            openssl x509 -noout -enddate 2>/dev/null | sed -n 's/^notAfter=//p')
+        if ! koniec=$(LC_ALL=C date -d "$koniec" +%s 2>/dev/null) || [ -z "$koniec" ]; then
+            uwaga_stanu Strony "$(t '%s: could not read the TLS certificate' "$host")"; continue
+        fi
+        dni=$(( (koniec - $(date +%s)) / 86400 ))
+        # 21 dni: certbot odnawia na 30 dni przed końcem, więc tydzień później odnowienie na pewno nie wyszło.
+        if [ "$dni" -lt 21 ]; then
+            uwaga_stanu Strony "$(t '%s: TLS certificate expires %s, in %s days' "$host" "$(date -d "@$koniec" "+$FORMAT_DNIA")" "$dni")"; continue
+        fi
+        dobre=$((dobre + 1))
+        if [ -z "$min" ] || [ "$dni" -lt "$min" ]; then min=$dni najblizszy="$host, $(date -d "@$koniec" "+$FORMAT_DNIA")"; fi
+    done
+    [ "$dobre" -gt 0 ] && echo "   $(t '%s of %s respond, certificates valid for at least %s days (%s)' "$dobre" "${#STRONY[@]}" "$min" "$najblizszy")"
+    return 0
+}

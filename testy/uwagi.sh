@@ -205,4 +205,31 @@ nowy; narazenie "auditd.service 9.4 UNSAFE x" "packagekit.service 9.6 UNSAFE x";
 narazenie "auditd.service 9.4 UNSAFE x" "packagekit.service 9.6 UNSAFE x"
 [ ! -s "$T/pods" ] && ok "U32e powracająca usługa bez uwagi" || zle "U32e: $out | $(cat "$T/pods")"
 
+# U33. Strony: kontrola adresów z klucza STRONY (20.12.2026 produkcja CYRBER nie miała monitoringu
+# dostępności stron). Atrapy: curl zwraca kod HTTP, openssl datę końca certyfikatu za podaną liczbę dni.
+strony() {  # strony KOD_HTTP DNI [KOD]: kontrola_stron dla dwóch adresów z atrapami
+    uruchom "STRONY=(https://a.example https://b.example:8443/zdrowie)
+        curl() { echo $1; }
+        openssl() { case \$1 in s_client) cat >/dev/null; echo CERT ;;
+            x509) cat >/dev/null; echo \"notAfter=\$(LC_ALL=C date -u -d '+$2 days' '+%b %e %H:%M:%S %Y GMT')\" ;; esac; }
+        ${3:-:}; kontrola_stron"
+}
+nowy; out=$(strony 200 60)
+[ ! -s "$T/pods" ] && grep -q '2' <<<"$out" && ok "U33a strony działają, certyfikaty ważne, bez uwagi" || zle "U33a: $out | $(cat "$T/pods")"
+nowy; out=$(strony 503 60)
+sprawdz "U33b kod HTTP spoza 2xx i 3xx" '^uwaga\tStrony\t.*a\.example.*503'
+nowy; out=$(strony 000 60 'sleep() { :; }')
+sprawdz "U33c brak odpowiedzi" '^uwaga\tStrony\t.*b\.example:8443/zdrowie'
+# U33g. Jednorazowa odmowa połączenia nie daje uwagi: druga próba odpowiada.
+nowy; out=$(uruchom 'STRONY=(https://a.example); sleep() { :; }; curl() { [ -e "$T/raz" ] && echo 200 || { : >"$T/raz"; echo 000; }; }
+    openssl() { case $1 in s_client) cat >/dev/null; echo CERT ;; x509) cat >/dev/null; echo "notAfter=$(LC_ALL=C date -u -d "+60 days" "+%b %e %H:%M:%S %Y GMT")" ;; esac; }
+    kontrola_stron')
+[ ! -s "$T/pods" ] && ok "U33g druga próba po chwilowej odmowie" || zle "U33g: $out | $(cat "$T/pods")"
+nowy; out=$(strony 200 10)
+sprawdz "U33d certyfikat wygasa za mniej niż 21 dni" "^uwaga\tStrony\t.*a\.example.*TLS.*$(date -d '+10 days' +%d.%m)"
+nowy; out=$(strony 000 60 'nmcli() { echo none; }; sleep() { :; }')
+[ ! -s "$T/pods" ] && ok "U33e bez internetu kontrola pominięta bez uwagi" || zle "U33e: $out | $(cat "$T/pods")"
+nowy; out=$(uruchom 'STRONY=(); curl() { echo 200; }; kontrola_stron')
+[ -z "$out" ] && [ ! -s "$T/pods" ] && ok "U33f bez STRONY nic nie wypisuje" || zle "U33f: $out"
+
 rm -rf "$S"/t.*; exit $wynik

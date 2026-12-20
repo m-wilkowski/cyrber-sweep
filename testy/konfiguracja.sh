@@ -94,4 +94,12 @@ nowy; pokaz >/dev/null; env -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$T/home" 
 logi=$(find "$T/home/.local/state/cyrber-sweep" -name '*.log')
 [ -z "$logi" ] && ok "K14 bez pustych logów" || zle "K14 zostały: $logi"
 
+# K15. STRONY: lista adresów https, które krok 4 sprawdza; inny adres albo znaki powłoki to odmowa.
+nowy; konfig 'STRONY=https://a.example https://b.example:8443/zdrowie'; out=$(pokaz)
+grep -qx "STRONY=https://a.example https://b.example:8443/zdrowie" <<<"$out" && ok "K15a STRONY z pliku" || zle "K15a: $out"
+nowy; konfig 'STRONY=http://a.example'; out=$(pokaz); kod=$?
+[ $kod -eq 2 ] && grep -q "STRONY" <<<"$out" && ok "K15b adres bez https odrzucony" || zle "K15b ($kod): $out"
+nowy; konfig 'STRONY=https://a.example/$(touch '"$T"'/wykonane)'; out=$(pokaz); kod=$?
+[ $kod -eq 2 ] && [ ! -e "$T/wykonane" ] && ok "K15c znaki powłoki w adresie odrzucone" || zle "K15c ($kod): $out"
+
 exit $wynik
