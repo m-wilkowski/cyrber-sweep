@@ -255,4 +255,11 @@ nowy; out=$(LC_ALL=pl_PL.UTF-8 uruchom 'journalctl() { case "$*" in *--disk-usag
     kontrola_dziennika')
 grep -q "450 MB" <<<"$out" && ! grep -qiE "numfmt|integer|expected" <<<"$out" && ok "26 rozmiar dziennika z ułamkiem" || zle "26: $out"
 
+# 27. Interfejs tap maszyny wirtualnej (libvirt vnet0) NetworkManager zgłasza jako „tun”, a raport
+#     pokazywał go jako VPN, choć VPN EMCA nie działał (21.12.2026). Prawdziwy tun zostaje na liście.
+siec27=${siec/'echo "Kabel:802-3-ethernet:eth9"'/'printf "%s\n" Kabel:802-3-ethernet:eth9 vnet0:tun:vnet0 Firma:vpn:eth9 tun0:tun:tun0'}
+siec27=${siec27/'case "$*" in "neigh show"'/'case "$*" in "-d link show vnet0") echo "    tun type tap pi off" ;; "-d link show tun0") echo "    tun type tun pi off" ;; "neigh show"'}
+nowy; out=$(BEZ_PREDKOSCI=1 uruchom "$siec27; raport_sieci")
+grep -qE 'VPN: Firma tun0(;|$)' <<<"$out" && ok "27 tap maszyny wirtualnej to nie VPN" || zle "27: $(grep VPN <<<"$out")"
+
 rm -rf "$S"/t.*; exit $wynik

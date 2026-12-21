@@ -118,8 +118,9 @@ raport_sieci() {
         case $typ in
             802-11-wireless|802-3-ethernet)
                 [ -z "$lacze" ] && { lacze=$nazwa; typ_lacza=$typ; urz_lacza=$urz; } ;;
+            # Tap maszyny wirtualnej (libvirt vnet0) NetworkManager też podaje jako „tun”.
             vpn|wireguard|tun)
-                [ "$urz" = tailscale0 ] || vpn+=("$nazwa") ;;
+                [ "$urz" = tailscale0 ] || ip -d link show "$urz" 2>/dev/null | grep -q 'tun type tap' || vpn+=("$nazwa") ;;
         esac
     done < <(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null)
     if [ -z "$lacze" ]; then
