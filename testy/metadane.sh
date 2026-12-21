@@ -23,4 +23,12 @@ if grep -q BLAD <<<"$w"; then echo "FAIL 1: fałszywy alarm przy aktualnym cache
 curl() { printf '<hash type="sha256">%s</hash>\n<hash type="sha256">%s</hash>\n' "$(printf 'a%.0s' {1..64})" "$akt"; }
 w=$(swieze_metadane_dnf)
 if grep -q BLAD <<<"$w" && [ "$(grep -c '^pozycja: !' <<<"$w")" = 0 ]; then echo "OK 2"; else echo "FAIL 2: nie wykrył zaległego serwera"; echo "$w"; wynik=1; fi
+
+# 3. Serwer lustrzany w tyle trzy razy z rzędu (21.12.2026, Łosiowo): trzecia próba bierze metadane
+#    z serwera głównego Fedory, a dnf upgrade w kroku 1 dostaje te same opcje, żeby czytał ten cache.
+echo stare >"$S/updates-0a/repodata/repomd.xml"
+sudo() { [[ $* == *makecache*baseurl=https://dl.fedoraproject.org/* ]] && echo '<repomd/>' >"$S/updates-0a/repodata/repomd.xml"; :; }
+curl() { printf '<hash type="sha256">%s</hash>\n' "$akt"; }
+swieze_metadane_dnf >"$S/w3"
+if ! grep -q BLAD "$S/w3" && grep -q 'pozycja: ✓' "$S/w3" && [[ ${DNF_ZRODLO[*]} == *updates.metalink=* ]]; then echo "OK 3"; else echo "FAIL 3: trzecia próba bez serwera głównego"; cat "$S/w3"; wynik=1; fi
 exit $wynik

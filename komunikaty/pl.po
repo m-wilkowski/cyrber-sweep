@@ -369,6 +369,9 @@ msgstr "metadane Fedory"
 msgid "current on attempt %s"
 msgstr "aktualne za %s. podejściem"
 
+msgid "current from the Fedora main server, the mirror was behind"
+msgstr "aktualne z serwera głównego Fedory, serwer lustrzany był w tyle"
+
 msgid "updates repository metadata older than the current Fedora release after 3 attempts; updates may be incomplete"
 msgstr "metadane repozytorium updates po 3 próbach starsze niż bieżące wydanie Fedory; aktualizacje mogą być niepełne"
 
