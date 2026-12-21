@@ -197,17 +197,19 @@ stan_worktree() {
     if ! zmiany=$("${g[@]}" status --porcelain --ignored); then
         WT_STAN=w_toku; WT_OPIS=$(t 'git status does not work, check by hand'); return
     fi
-    zmiany=$(grep -vE '^!! (.*/)?(node_modules|target|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|dist|build|\.next|project/project)/$' <<<"$zmiany")
+    zmiany=$(grep -vE '^!! (.*/)?(node_modules|target|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|dist|build|\.next|project/project)/?$' <<<"$zmiany")
     if grep -q '^[^!]' <<<"$zmiany"; then
         zmiany=$(grep -c '^[^!]' <<<"$zmiany")
         WT_STAN=zmiany; WT_OPIS=$(tn "$zmiany" '%d uncommitted change' '%d uncommitted changes' "$zmiany"); return
     fi
     # Same pliki ignorowane: git status ich nie pokazuje, więc opis je wymienia razem ze stanem
-    # gałęzi i PR/MR, a worktree zostaje niezależnie od tego stanu.
+    # gałęzi i PR/MR, a worktree zostaje niezależnie od tego stanu. Gałąź w toku zostaje w toku,
+    # bo krok 5 liczy takie worktree razem z innymi z otwartym PR/MR.
     if [ -n "$zmiany" ]; then
         zmiany=${zmiany//'!! '/}
         stan_galezi "$wt"
-        WT_STAN=zmiany; WT_OPIS="$(t 'ignored files: %s' "${zmiany//$'\n'/ }"), $WT_OPIS"; return
+        [ "$WT_STAN" = zbedny ] && WT_STAN=zmiany
+        WT_OPIS="$(t 'ignored files: %s' "${zmiany//$'\n'/ }"), $WT_OPIS"; return
     fi
     # Pliki innego właściciela (__pycache__ roota z kontenera): worktree remove skasowałby .git i padł
     # na nich, a pół katalogu bez .git zostałoby poza zasięgiem sweep.

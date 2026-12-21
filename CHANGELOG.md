@@ -3,6 +3,7 @@
 ## Nieopublikowane
 
 - Krok 4 nie pokazuje już interfejsu tap maszyny wirtualnej (libvirt `vnet0`) jako VPN.
+- Krok 5 nie liczy już do sprawdzenia worktree z otwartym MR i samymi plikami ignorowanymi, gdy serwer GitLaba nie odpowiada, a dowiązanie `node_modules` nie blokuje sprzątania worktree.
 
 ## 0.4.7 (21.12.2026)
 

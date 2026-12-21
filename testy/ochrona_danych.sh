@@ -41,6 +41,10 @@ out=$(bash -c "$zaladuj; id() { if [ \"\$*\" = -u ]; then echo 99999; else comma
 [ "${out%%|*}" = zmiany ] && ok "4b2 worktree: pliki obcego właściciela blokują usunięcie" || zle "4b2 worktree: $out"
 mkdir "$T/wt/node_modules"; touch "$T/wt/node_modules/x"
 [ "$(stan)" = zbedny ] && ok "4c worktree: node_modules nie blokuje" || zle "4c worktree: node_modules zablokował sprzątanie"
+# 4c2. node_modules jako dowiązanie (biddesk-wt, 21.12.2026) git podaje bez końcowego „/”.
+rm -r "$T/wt/node_modules"; ln -s "$T/repo" "$T/wt/node_modules"; echo node_modules >>"$T/repo/.git/info/exclude"
+[ "$(stan)" = zbedny ] && ok "4c2 worktree: dowiązanie node_modules nie blokuje" || zle "4c2 worktree: dowiązanie node_modules zablokowało sprzątanie"
+rm "$T/wt/node_modules"
 echo plan >"$T/wt/notatki.md"
 [ "$(stan)" != zbedny ] && ok "4d worktree: ignorowana notatka chroni" || zle "4d worktree: ignorowana notatka zniknęłaby"
 # 4d2. Same pliki ignorowane raport nazywa po imieniu, a nie „niezacommitowaną zmianą”, której
@@ -55,6 +59,11 @@ echo zmiana >"$T/wt/nowy.txt"
 out=$(bash -c "$zaladuj; stan_worktree '$T/wt'; echo \"\$WT_OPIS\"")
 grep -qiE 'uncommitted|niezacommit' <<<"$out" && ok "4d3 worktree: prawdziwa zmiana to niezacommitowana zmiana" || zle "4d3 worktree: $out"
 rm "$T/wt/nowy.txt"
+# 4d5. Pliki ignorowane przy gałęzi w toku zostawiają stan „w toku”: stan „zmiany” wyrzucał worktree
+#      z otwartym MR poza grupę serwera bez odpowiedzi i krok 5 liczył go do sprawdzenia (21.12.2026).
+touch "$(git -C "$T/wt" rev-parse --path-format=absolute --git-path HEAD)"
+[ "$(stan)" = w_toku ] && ok "4d5 worktree: pliki ignorowane przy pracy w toku" || zle "4d5 worktree: $(stan)"
+touch -d '3 days ago' "$(git -C "$T/wt" rev-parse --path-format=absolute --git-path HEAD)"
 rm "$T/wt/notatki.md"; echo zepsuty >"$(git -C "$T/wt" rev-parse --path-format=absolute --git-path index)"
 [ "$(stan)" != zbedny ] && ok "4e worktree: uszkodzony index nie daje zbędnego" || zle "4e worktree: uszkodzony index dał zbędny"
 
