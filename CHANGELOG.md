@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Krok 4 nie pokazuje już interfejsu tap maszyny wirtualnej (libvirt `vnet0`) jako VPN.
+
 ## 0.4.7 (21.12.2026)
 
 - Kontrola logowania Claude Code w kroku 4 nie daje już fałszywej uwagi „nie jest zalogowany”, gdy sweep działa w terminalu: `claude` czekał na terminal i po 20 s ginął bez odpowiedzi.
