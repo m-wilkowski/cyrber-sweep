@@ -183,17 +183,23 @@ raport_fedory() {
 # zaległego serwera. Pierwszy hash sha256 w metalinku to bieżące wydanie Fedory: inna suma
 # pobranego repomd.xml znaczy nieaktualny serwer, więc czyścimy metadane i pobieramy jeszcze raz.
 # Sam wiek rewizji nie wystarcza, bo Fedora czasem przez ponad dobę nic nie wydaje (29.11.2026).
+# Metalink podaje zwykle ten sam zaległy serwer (21.12.2026 trzy razy z rzędu), więc trzecia próba
+# idzie do serwera głównego Fedory, a DNF_ZRODLO trzyma to źródło dla dnf upgrade w kroku 1,
+# bo inne źródło to inny katalog cache.
 DNF_OPCJE=(--setopt=optional_metadata_types=comps,updateinfo,filelists)
+DNF_ZRODLO=()
 swieze_metadane_dnf() {
     local proba katalog wzorzec
     for proba in 1 2 3; do
-        sudo dnf makecache --refresh -q "${DNF_OPCJE[@]}" >/dev/null 2>&1
+        [ "$proba" -eq 3 ] && DNF_ZRODLO=(--setopt=updates.metalink= "--setopt=updates.baseurl=https://dl.fedoraproject.org/pub/fedora/linux/updates/$(rpm -E %fedora)/Everything/$(uname -m)/")
+        sudo dnf makecache --refresh -q "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" >/dev/null 2>&1
         wzorzec=$(curl -fsS --max-time 20 "https://mirrors.fedoraproject.org/metalink?repo=updates-released-f$(rpm -E %fedora)&arch=$(uname -m)" |
             sed -n 's/.*<hash type="sha256">\([0-9a-f]*\)<.*/\1/p' | head -1)
         [ -n "$wzorzec" ] || { blad "$(t 'the Fedora metalink does not respond, metadata freshness not checked')"; return 0; }
         katalog=$(ls -td /var/cache/libdnf5/updates-[0-9a-f]*/ | head -1)
         if [ "$(sha256sum <"${katalog}repodata/repomd.xml" | cut -d' ' -f1)" = "$wzorzec" ]; then
-            [ "$proba" -gt 1 ] && pozycja "✓" "$(t 'Fedora metadata')" "$(t 'current on attempt %s' "$proba")"
+            [ "$proba" -eq 2 ] && pozycja "✓" "$(t 'Fedora metadata')" "$(t 'current on attempt %s' "$proba")"
+            [ "$proba" -eq 3 ] && pozycja "✓" "$(t 'Fedora metadata')" "$(t 'current from the Fedora main server, the mirror was behind')"
             return 0
         fi
         sudo dnf clean metadata -q >/dev/null 2>&1
@@ -275,8 +281,8 @@ for d in json.load(sys.stdin).get("Devices", []):
 # interfejsu, a dnf użytkownika ma własny, starszy cache.
 plan_dnf() {
     local lista kod ile
-    sudo dnf upgrade --assumeno "${DNF_OPCJE[@]}"
-    lista=$(sudo dnf -q -C check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
+    sudo dnf upgrade --assumeno "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}"
+    lista=$(sudo dnf -q -C check-upgrade "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" 2>>"$LOG"); kod=$?
     case $kod in
         100) ile=$(awk 'NF >= 3' <<<"$lista" | grep -c .)
              SYSTEM_OPIS="dnf: $(tn "$ile" '%d package to upgrade' '%d packages to upgrade' "$ile")" ;;
@@ -334,14 +340,14 @@ aktualizuj_system() {
     elif [ "$OFFLINE" -eq 1 ]; then
         # --offline: dnf pobiera i zapisuje transakcję, a instaluje ją restart, bez podmiany
         # glibc, dbus i gnome-shell pod działającą sesją.
-        if sudo dnf upgrade --offline "${DNF_OPCJE[@]}" "${TAK[@]}"; then
+        if sudo dnf upgrade --offline "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}"; then
             SYSTEM_OPIS="dnf: $(t 'prepared offline, a reboot will install it (sudo dnf offline reboot)')"
         else
             blad "dnf upgrade --offline $(t '(error or refusal, details in /var/log/dnf5.log)')"
             SYSTEM_OPIS="$(t 'dnf offline not prepared')"
         fi
     else
-        sudo dnf upgrade "${DNF_OPCJE[@]}" "${TAK[@]}" ||
+        sudo dnf upgrade "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}" ||
             blad "dnf upgrade $(t '(error or refusal, details in /var/log/dnf5.log)')"
     fi
     odmierz dnf "$start"

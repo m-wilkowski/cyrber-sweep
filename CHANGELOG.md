@@ -5,6 +5,7 @@
 - Krok 4 nie pokazuje już interfejsu tap maszyny wirtualnej (libvirt `vnet0`) jako VPN.
 - Krok 5 nie liczy już do sprawdzenia worktree z otwartym MR i samymi plikami ignorowanymi, gdy serwer GitLaba nie odpowiada, a dowiązanie `node_modules` nie blokuje sprzątania worktree.
 - Uwaga o wolnym pobieraniu przy Wi-Fi radzi porównać pomiar przez kabel albo bliżej punktu dostępowego zamiast sprawdzać kabel i port w routerze.
+- Gdy serwer lustrzany Fedory dwa razy z rzędu podaje zaległe metadane `updates`, trzecia próba i aktualizacja w kroku 1 biorą je z serwera głównego Fedory zamiast kończyć krok błędem.
 
 ## 0.4.7 (21.12.2026)
 
