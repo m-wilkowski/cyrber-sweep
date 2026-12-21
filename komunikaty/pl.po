@@ -1353,6 +1353,9 @@ msgstr "test prędkości nie przeszedł (%s)"
 msgid "download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); check the cable and the port in the router or switch"
 msgstr "pobieranie %s Mb/s, drugi pomiar z rzędu ponad dwa razy wolniej niż zwykle (%s Mb/s); sprawdź kabel i port w routerze albo switchu"
 
+msgid "download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); on Wi-Fi this is usually interference or a busy access point, compare with a measurement over a cable or closer to the access point"
+msgstr "pobieranie %s Mb/s, drugi pomiar z rzędu ponad dwa razy wolniej niż zwykle (%s Mb/s); przy Wi-Fi to zwykle zakłócenia albo obciążony punkt dostępowy, porównaj z pomiarem przez kabel albo bliżej punktu dostępowego"
+
 msgid "(download more than twice as slow as usual; a warning if the next measurement shows the same)"
 msgstr "(pobieranie ponad dwa razy wolniej niż zwykle; uwaga, jeśli następny pomiar też tak wyjdzie)"
 
