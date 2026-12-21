@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.7
+Version:        0.4.8
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,11 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Mon Dec 21 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.8-1
+- Step 1: third metadata attempt from the Fedora main server when the mirror is behind
+- Step 4: a VM tap interface is not a VPN; Wi-Fi advice for slow downloads
+- Step 5: worktrees with ignored files and an open MR count as in progress
+
 * Mon Dec 21 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.7-1
 - Step 4: no false "not logged in" warning for the AI analysis when run in a terminal
 
