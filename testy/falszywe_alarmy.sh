@@ -119,6 +119,12 @@ grep -q 'pobieranie' <<<"$out" || zle "12a brak pomiaru pobierania: $out"
 grep -q 'wolniej niż zwykle' <<<"$out" && grep -q 'UWAGA: pobieranie' <<<"$out" && zle "12a uwaga po jednym wolnym pomiarze" || ok "12a jeden wolny pomiar bez uwagi"
 out=$(uruchom "$siec; $predkosc; raport_sieci")
 grep -q 'UWAGA: pobieranie' <<<"$out" && w_pods '^uwaga\tSieć\t.*pobieranie' && ok "12b drugi wolny pomiar z rzędu daje uwagę" || zle "12b drugi wolny pomiar bez uwagi albo bez wpisu w podsumowaniu"
+# 12c. Przy Wi-Fi uwaga o wolnym pobieraniu nie każe sprawdzać kabla (Łosiowo, 21.12.2026).
+wifi=${siec//eth9/wlan9}; wifi=${wifi/Kabel:802-3-ethernet/Dom:802-11-wireless}
+nowy; BEZ_PREDKOSCI=1 uruchom "$wifi; raport_sieci" >/dev/null; mac=$(awk -F';' 'END {print $9}' "$T/siec.csv")
+{ head -1 "$T/siec.csv"; for i in 1 2 3 4 5; do echo "2026-11-2$i 10:00;Dom;1;10;0;5;400;400;$mac"; done; } >"$T/siec2.csv"; mv "$T/siec2.csv" "$T/siec.csv"
+uruchom "$wifi; $predkosc; raport_sieci" >/dev/null; out=$(uruchom "$wifi; $predkosc; raport_sieci")
+grep 'UWAGA: pobieranie' <<<"$out" | grep -q 'Wi-Fi' && ! grep -q 'sprawdź kabel' <<<"$out" && ok "12c wolne Wi-Fi bez rady o kablu" || zle "12c: $(grep 'UWAGA: pobieranie' <<<"$out")"
 
 # 13. Świeża Fedora: przed pierwszą aktualizacją żaden pakiet nie pochodzi z updates, a Sweep nie może
 #     proponować wyłączenia repozytorium poprawek systemu. Puste repozytorium spoza Fedory zostaje na liście.

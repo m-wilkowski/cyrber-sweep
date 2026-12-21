@@ -274,7 +274,11 @@ print("%s, %s (AS%s), %s %s" % (d["clientIp"], d.get("asOrganization", "?"), d.g
             local poprzednio
             poprzednio=$(poprzednia_predkosc "$lacze" "$siec_id")
             if [ -n "$poprzednio" ] && [ $((poprzednio * 2)) -lt "$typowo" ]; then
-                uwaga "$(t 'download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); check the cable and the port in the router or switch' "$pobieranie" "$typowo")"
+                if [ "$typ_lacza" = 802-11-wireless ]; then
+                    uwaga "$(t 'download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); on Wi-Fi this is usually interference or a busy access point, compare with a measurement over a cable or closer to the access point' "$pobieranie" "$typowo")"
+                else
+                    uwaga "$(t 'download %s Mb/s, the second measurement in a row more than twice as slow as usual (%s Mb/s); check the cable and the port in the router or switch' "$pobieranie" "$typowo")"
+                fi
             else
                 echo "   $(t '(download more than twice as slow as usual; a warning if the next measurement shows the same)')"
             fi
