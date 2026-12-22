@@ -238,8 +238,9 @@ while (i := s.find("[", i)) >= 0:
         print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
     fi
 }
-# Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu z tą samą głową
-# albo z odłączonym HEAD, którego commity są na remote.
+# Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu, gdy HEAD jest głową PR/MR
+# albo jej przodkiem (wcześniejsza wersja po force-pushu z innego miejsca), albo z odłączonym HEAD,
+# którego commity są na remote.
 stan_galezi() {
     local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer kod lista
     if [ -z "$WT_GALAZ" ]; then
@@ -276,7 +277,7 @@ stan_galezi() {
         [ -n "$WT_SERWER" ] && jako_wlasciciel test -f "$lista" &&
             IFS=$'\t' read -r stan _ _ nr < <(jako_wlasciciel awk -F'\t' -v b="$WT_GALAZ" '$2 == b' "$lista" | head -1) && [ -n "$stan" ] &&
             WT_OPIS="$(if [ "$stan" = merged ]; then t '%s merged' "$nr"; else echo "$nr ${stan/opened/open}"; fi) $(t '(state from %s)' "$(jako_wlasciciel date -r "$lista" +%d.%m)")"
-    elif [ "$stan" = merged ] && [ "$sha" = "$("${g[@]}" rev-parse HEAD)" ]; then
+    elif [ "$stan" = merged ] && "${g[@]}" merge-base --is-ancestor HEAD "$sha" 2>/dev/null; then
         WT_STAN=zbedny; WT_OPIS=$(t '%s merged' "$nr")
     elif [ "$stan" = merged ]; then
         WT_STAN=w_toku; WT_OPIS="$(t '%s merged' "$nr")$(t ', but HEAD differs from the PR')"
