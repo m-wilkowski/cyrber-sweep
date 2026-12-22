@@ -402,7 +402,6 @@ raport_recznych() {
     raport_pythona
     raport_rustup
     wtyczki powiadom_wtyczke
-    [ "$(id -u)" -eq 0 ] && [ -d "$KATALOG_WTYCZEK" ] && echo "-- $(t 'plugins from %s skipped: root does not load code from ~' "${KATALOG_WTYCZEK/#$HOME/\~}")" >>"$LOG"
     t=$EPOCHREALTIME; powiadom_go; odmierz Go "$t"
     exec 1>&3 3>&-
     if [ "$RECZNE" -eq 0 ]; then
@@ -412,6 +411,7 @@ raport_recznych() {
         sed 's/^/   /' "$plik"
     fi
     rm -f "$plik"
+    [ "$(id -u)" -eq 0 ] && [ -d "$KATALOG_WTYCZEK" ] && echo "-- $(t 'plugins from %s skipped: root does not load code from ~' "${KATALOG_WTYCZEK/#$HOME/\~}")" >>"$LOG"
     if [ "$RECZNE" -gt 0 ]; then
         wynik uwaga "Do ręcznej" "$(tn "$RECZNE" '%d update, list in step 4' '%d updates, list in step 4' "$RECZNE")"
     fi

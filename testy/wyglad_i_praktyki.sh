@@ -173,4 +173,13 @@ out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1;
     POZOSTALOSCI_FLATPAK=() PUSTE_REPO=() OBCE_PAKIETY=(); krok_nieuzywanych')
 grep -qP '^ok\tNieużywane\t.*worktree w toku: 2, 1 do sprawdzenia w kroku 5' "$T/pods" && ok "W27 worktree do sprawdzenia w podsumowaniu" || zle "W27: $out | $(cat "$T/pods" 2>/dev/null)"
 
+# W28. Uwaga o pominiętych wtyczkach (przebieg z timera jako root) idzie do logu po wierszach
+#      sekcji „Aktualizacje do zrobienia ręcznie”, a nie między nagłówkiem a „Nic do zrobienia”
+#      (22.12.2026 rozrywała sekcję co rano).
+nowy; mkdir -p "$T/wtyczki"; out=$(uruchom 'KATALOG_WTYCZEK=$T/wtyczki; id() { [ "$*" = -u ] && echo 0 || command id "$@"; }
+    raport_fedory() { echo "Fedora: 45 to najnowsze wydanie."; }; raport_dnf() { :; }; raport_pythona() { :; }; raport_rustup() { :; }
+    powiadom_go() { :; }; CZASY=(); raport_recznych')
+w=$(grep -n 'pominięte' "$T/log" | cut -d: -f1); n=$(grep -n 'Nic do zrobienia' "$T/log" | cut -d: -f1); f=$(grep -n 'Fedora: 45' "$T/log" | cut -d: -f1)
+[ -n "$w" ] && [ -n "$f" ] && [ "$w" -gt "$f" ] && ok "W28 pominięte wtyczki po sekcji w logu" || zle "W28 ($w/$n/$f): $(cat "$T/log")"
+
 rm -rf "$S"/t.*; exit $wynik
