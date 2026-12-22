@@ -486,7 +486,7 @@ krok_nieuzywanych() {
     local inne=()
     [ ${#OBCE_PAKIETY[@]} -gt 0 ] && inne+=("$(t 'outside the repos: %s' "${OBCE_PAKIETY[*]}")")
     if [ "$WORKTREE_DO_SPRAWDZENIA" -gt 0 ]; then
-        inne+=("$(t 'worktrees in progress: %s, %s to check in step 5' "$WORKTREE_W_TOKU" "$WORKTREE_DO_SPRAWDZENIA")")
+        inne+=("$(t 'worktrees: %s in progress, %s to check in step 5' "$((WORKTREE_W_TOKU - WORKTREE_DO_SPRAWDZENIA))" "$WORKTREE_DO_SPRAWDZENIA")")
     elif [ "$WORKTREE_W_TOKU" -gt 0 ]; then
         inne+=("$(t 'worktrees in progress: %s' "$WORKTREE_W_TOKU")")
     fi
