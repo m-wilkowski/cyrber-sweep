@@ -140,6 +140,16 @@ git -C "$T/wt" -c user.name=t -c user.email=t@t commit -q --allow-empty -m lokal
 out=$(bash -c "$zaladuj; $stan")
 [ "${out%%|*}" = w_toku ] && ok "4m2 worktree: commit spoza scalonego PR-a zostaje" || zle "4m2 worktree: $out"
 
+# 4n. Listy PR/MR kilku repo idą równolegle (22.12.2026: 10 repo po kolei to 16,5 z 22 s sprawdzania
+#     worktree), a każde repo dostaje swoją. Atrapa gh śpi 1 s, więc cztery repo po kolei to ponad 4 s.
+nowy; for r in 1 2 3 4; do git init -q "$T/r$r"; git -C "$T/r$r" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+    git -C "$T/r$r" remote add origin "https://github.com/grupa/r$r.git"; git -C "$T/r$r" worktree add -q -b zadanie "$T/wt-$r" 2>/dev/null; done
+od=${EPOCHREALTIME//[.,]/}
+out=$(bash -c "$zaladuj; gh() { sleep 1; printf 'open\tzadanie\tx\t#%s\n' \"\${PWD##*/r}\"; }; lista_worktree() { printf '%s\\n' $T/wt-{1..4}; }
+    raport_worktree >/dev/null; for r in 1 2 3 4; do stan_worktree $T/wt-\$r; echo \"\$WT_OPIS\"; done" 2>&1)
+czas=$(( (${EPOCHREALTIME//[.,]/} - od) / 1000 ))
+[ "$out" = $'#1 open\n#2 open\n#3 open\n#4 open' ] && [ "$czas" -lt 3000 ] && ok "4n worktree: listy PR kilku repo równolegle" || zle "4n worktree ($czas ms): $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"

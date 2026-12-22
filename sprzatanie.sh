@@ -172,7 +172,7 @@ czysc_klucze_i_repo() {
 # którego commity są na remote. stan_worktree ustawia WT_REPO, WT_GALAZ, WT_STAN i WT_OPIS,
 # a WT_SERWER, gdy serwer GitLaba nie odpowiedział (bez VPN glab czeka 44 s na każde repo).
 # Listę PR/MR z udanego zapytania zapisuje do stan-pr/, a bez odpowiedzi serwera opis podaje stan z niej.
-declare -A WT_PR=() WT_MILCZY=()
+declare -A WT_PR=() WT_MILCZY=() WT_ODPOWIADA=()
 # serwer_odpowiada SERWER: port 443 przyjmuje połączenie w 3 s; bez VPN adres EMCA nie odpowiada wcale.
 serwer_odpowiada() { timeout 3 bash -c 'exec 3<>"/dev/tcp/$1/443"' _ "$1" 2>/dev/null; }
 lista_worktree() {
@@ -238,11 +238,63 @@ while (i := s.find("[", i)) >= 0:
         print(m["state"], m["source_branch"], m["sha"], "!%d" % m["iid"], sep="\t")' <<<"$strony"
     fi
 }
+adres_repo() { (cd "$1" && jako_wlasciciel git remote get-url origin 2>/dev/null); }
+serwer_z_adresu() { sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$1"; }
+# pobierz_listy_pr REPO...: listy PR/MR do WT_PR, po osiem repo naraz (22.12.2026 po kolei trwało to 16,5 s).
+# Serwer GitLaba, który jeszcze nie odpowiedział, dostaje najpierw jedno repo, żeby milczący czekał raz.
+pobierz_listy_pr() {
+    local repo url serwer plik kod kat n=0 dalej=()
+    local -A teraz=() pytany=()
+    for repo; do
+        [ -z "${WT_PR[$repo]+x}" ] || continue
+        url=$(adres_repo "$repo")
+        [ -n "$url" ] || { WT_PR[$repo]=""; continue; }
+        if [[ $url != *github.com* ]]; then
+            serwer=$(serwer_z_adresu "$url")
+            if [ -z "${WT_ODPOWIADA[$serwer]+x}${WT_MILCZY[$serwer]+x}" ]; then
+                [ -z "${pytany[$serwer]+x}" ] || { dalej+=("$repo"); continue; }
+                if serwer_odpowiada "$serwer"; then pytany[$serwer]=1; else WT_MILCZY[$serwer]=1; fi
+            fi
+            [ -z "${WT_MILCZY[$serwer]+x}" ] || { WT_PR[$repo]=""; continue; }
+        fi
+        teraz[$repo]=$url
+    done
+    [ ${#teraz[@]} -gt 0 ] || return 0
+    kat=$(mktemp -d -t sweep-pr.XXXXXX)
+    # Podpowłoka, bo wait nie może czekać na pętlę sudo, a do_logu potrzebuje niezmienionego $!.
+    (for repo in "${!teraz[@]}"; do
+        plik="$kat/${repo//\//%}"
+        { (cd "$repo" && lista_pr "${teraz[$repo]}") >"$plik" 2>/dev/null; echo $? >"$plik.kod"; } &
+        n=$((n + 1)); [ $((n % 8)) -ne 0 ] || wait
+    done; wait)
+    for repo in "${!teraz[@]}"; do
+        plik="$kat/${repo//\//%}"; kod=$(<"$plik.kod"); WT_PR[$repo]=""
+        if [[ ${teraz[$repo]} != *github.com* ]]; then
+            serwer=$(serwer_z_adresu "${teraz[$repo]}")
+            if [ "$kod" -eq 2 ]; then WT_MILCZY[$serwer]=1; else WT_ODPOWIADA[$serwer]=1; fi
+        fi
+        [ "$kod" -eq 0 ] || continue
+        WT_PR[$repo]=$(<"$plik")
+        jako_wlasciciel mkdir -p "$KATALOG_LOGOW/stan-pr"
+        printf '%s\n' "${WT_PR[$repo]}" | do_pliku_wlasciciela "$KATALOG_LOGOW/stan-pr/${repo//\//%}"
+    done
+    rm -rf "$kat"
+    [ ${#dalej[@]} -eq 0 ] || pobierz_listy_pr "${dalej[@]}"
+}
+# pobierz_listy_worktree WORKTREE...: listy PR/MR ich repo z góry, zanim pętla zapyta o każde osobno.
+pobierz_listy_worktree() {
+    local wt repo
+    local -A repa=()
+    for wt; do
+        repo=$(jako_wlasciciel git -C "$wt" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && repa[$(dirname "$repo")]=1
+    done
+    pobierz_listy_pr "${!repa[@]}"
+}
 # Stan czystego worktree z gałęzi i PR/MR: zbędny tylko po scaleniu, gdy HEAD jest głową PR/MR
 # albo jej przodkiem (wcześniejsza wersja po force-pushu z innego miejsca), albo z odłączonym HEAD,
 # którego commity są na remote.
 stan_galezi() {
-    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer kod lista
+    local g=(jako_wlasciciel git -C "$1") wiersz stan sha nr url serwer lista
     if [ -z "$WT_GALAZ" ]; then
         # Świeży `worktree add --detach` to zwykle początek pracy w innym oknie.
         if [ -n "$(find "$("${g[@]}" rev-parse --path-format=absolute --git-path HEAD)" -mmin -2880)" ]; then
@@ -254,18 +306,10 @@ stan_galezi() {
         fi
         return
     fi
-    url=$(cd "$WT_REPO" && jako_wlasciciel git remote get-url origin 2>/dev/null)
-    serwer=$(sed -E 's#^[a-z+]+://##; s#^[^@/]*@##; s#[:/].*##' <<<"$url")
+    url=$(adres_repo "$WT_REPO"); serwer=$(serwer_z_adresu "$url")
     lista="$KATALOG_LOGOW/stan-pr/${WT_REPO//\//%}"
-    [[ $url != *github.com* ]] && [ -z "${WT_MILCZY[$serwer]+x}" ] && ! serwer_odpowiada "$serwer" && WT_MILCZY[$serwer]=1
-    if [ -n "${WT_MILCZY[$serwer]+x}" ]; then
-        WT_PR[$WT_REPO]=""
-    elif [ -z "${WT_PR[$WT_REPO]+x}" ]; then
-        WT_PR[$WT_REPO]=$(cd "$WT_REPO" && lista_pr "$url" 2>/dev/null); kod=$?
-        if [ "$kod" -ne 0 ]; then WT_PR[$WT_REPO]=""; [ "$kod" -eq 2 ] && [[ $url != *github.com* ]] && WT_MILCZY[$serwer]=1
-        else jako_wlasciciel mkdir -p "${lista%/*}"; printf '%s\n' "${WT_PR[$WT_REPO]}" | do_pliku_wlasciciela "$lista"; fi
-    fi
-    [ -n "${WT_MILCZY[$serwer]+x}" ] && WT_SERWER=$serwer
+    pobierz_listy_pr "$WT_REPO"
+    [ -n "$serwer" ] && [ -n "${WT_MILCZY[$serwer]+x}" ] && WT_SERWER=$serwer
     wiersz=$(awk -F'\t' -v b="$WT_GALAZ" '$2 == b' <<<"${WT_PR[$WT_REPO]}" | head -1)
     [ -z "$wiersz" ] && [ -n "${WT_PR[$WT_REPO]}" ] &&
         wiersz=$(cd "$WT_REPO" && lista_pr "$url" "$WT_GALAZ" 2>/dev/null | awk -F'\t' -v b="$WT_GALAZ" '$2 == b' | head -1)
@@ -290,9 +334,11 @@ stan_galezi() {
 
 # Usuwa zbędne worktree, chyba że jakiś proces ma w nim katalog roboczy.
 czysc_worktree() {
-    local wt zajete ile=0 bajty=0 rozmiar lista=""
+    local wt zajete ile=0 bajty=0 rozmiar lista="" wszystkie
     zajete=$(for p in /proc/[0-9]*; do readlink "$p/cwd"; done 2>/dev/null | sort -u)
-    for wt in $(lista_worktree); do
+    wszystkie=$(lista_worktree)
+    pobierz_listy_worktree $wszystkie
+    for wt in $wszystkie; do
         [ -d "$wt" ] || continue
         stan_worktree "$wt"
         [ "$WT_STAN" = zbedny ] || continue

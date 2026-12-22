@@ -239,6 +239,7 @@ raport_worktree() {
     lista=$(lista_worktree)
     [ -n "$lista" ] || { echo "-- $(t 'Git worktrees:') $(t none)"; return 0; }
     echo "-- $(t 'Git worktrees:')"
+    pobierz_listy_worktree $lista
     for wt in $lista; do
         [ -d "$wt" ] || continue
         stan_worktree "$wt"
