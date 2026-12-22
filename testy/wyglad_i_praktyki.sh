@@ -191,4 +191,21 @@ nowy; mkdir -p "$T/wtyczki"; out=$(uruchom 'KATALOG_WTYCZEK=$T/wtyczki; id() { [
 w=$(grep -n 'pominięte' "$T/log" | cut -d: -f1); n=$(grep -n 'Nic do zrobienia' "$T/log" | cut -d: -f1); f=$(grep -n 'Fedora: 45' "$T/log" | cut -d: -f1)
 [ -n "$w" ] && [ -n "$f" ] && [ "$w" -gt "$f" ] && ok "W28 pominięte wtyczki po sekcji w logu" || zle "W28 ($w/$n/$f): $(cat "$T/log")"
 
+# W30. Krok 5 liczy pamięć podręczną po cztery katalogi naraz (22.12.2026 ta sekcja zajęła 16 s) i pokazuje
+#      największe od góry. Atrapa du śpi 0,5 s na katalog, więc cztery po kolei to ponad 2 s.
+nowy; mkdir -p "$T/bin" "$T/dom/.cache"/{a,b,c,d}
+printf '%s\n' '#!/bin/bash' 'shift; for k; do [ -d "$k" ] || continue; sleep 0.5; case $k in */b) echo "4194304 $k" ;; *) echo "1048576 $k" ;; esac; done' >"$T/bin/du"; chmod +x "$T/bin/du"
+od=${EPOCHREALTIME//[.,]/}; out=$(HOME=$T/dom PATH=$T/bin:$PATH uruchom 'raport_pamieci_podrecznej'); czas=$(( (${EPOCHREALTIME//[.,]/} - od) / 1000 ))
+[ "$(grep -c '~/.cache/' <<<"$out")" = 4 ] && sed -n 2p <<<"$out" | grep -q '4,0 GB  ~/.cache/b' && [ "$czas" -lt 1800 ] &&
+    ok "W30 pamięć podręczna liczona równolegle" || zle "W30 ($czas ms): $out"
+
+# W31. Krok 5 zapisuje w logu czas swoich najdłuższych części, jak kroki 1, 3 i 4 (22.12.2026 trwał 1 min 9 s
+#      i z logu nie dało się odczytać, na czym), a na ekran tego wiersza nie daje.
+nowy; mkdir -p "$T/dom"
+out=$(HOME=$T/dom uruchom 'for f in zapisz_uzycie raport_aplikacji raport_danych_flatpak raport_pakietow_spoza_repo raport_bez_aktualizacji raport_osieroconych \
+        raport_starych_kopii raport_martwych_jednostek raport_kluczy_i_repo raport_obrazow_podman raport_pustych_repo raport_wiszacych \
+        raport_pamieci_podrecznej; do eval "$f() { :; }"; done; raport_worktree() { sleep 0.3; }; do_logu krok_nieuzywanych')
+grep -qE '^-- Czas kroku: .*worktree 0,[3-9] s, pamięć podręczna 0,[0-9] s$' "$T/log" && ! grep -q 'Czas kroku' <<<"$out" &&
+    ok "W31 czasy części kroku 5 w logu" || zle "W31: $(grep 'Czas kroku' "$T/log") | $out"
+
 rm -rf "$S"/t.*; exit $wynik
