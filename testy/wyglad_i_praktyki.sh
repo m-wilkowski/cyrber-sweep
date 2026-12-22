@@ -126,8 +126,8 @@ nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; };
     czysc_worktree() { :; }; czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
     sprzatanie')
 grep -qE '^-- Czas kroku: .*rozmiary 0,[6-9] s' "$T/log" && grep -qE '^-- Czas kroku: .*higiena [0-9]+,[0-9] s.*docker [0-9]+,[0-9] s' "$T/log" && ok "W22 czasy części kroku 3 w logu" || zle "W22: $(grep 'Czas kroku' "$T/log") | $out"
-# W22b. Sprawdzanie worktree ma własny czas: 22.12.2026 „stare wersje 43,3 s” to prawie w całości
-#       pytania o stan PR/MR ponad 80 worktree. Atrapa czysc_worktree śpi 0,5 s.
+# W22b. Sprawdzanie worktree ma własny czas: 22.12.2026 „stare wersje 43,3 s” obejmowały też
+#       sprawdzanie ponad 80 worktree. Atrapa czysc_worktree śpi 0,5 s.
 nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { echo 0; }
     ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
     czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
