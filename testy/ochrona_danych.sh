@@ -126,6 +126,20 @@ out=$(bash -c "$zaladuj; serwer_odpowiada() { :; }; glab() { case \"\$*\" in *'-
     stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\"")
 [ "$out" = "w_toku|!12 open" ] && ok "4l2 worktree: stary MR znaleziony po gałęzi" || zle "4l2 worktree: $out"
 
+# 4m. HEAD to wcześniejsza wersja scalonego PR-a (po squashu albo force-pushu z innego miejsca,
+#     22.12.2026 ~/Work/.wt-663-cl): wszystkie jego commity są w PR-ze, więc worktree jest zbędny,
+#     a commit spoza PR-a zostawia go w toku.
+nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+git -C "$T/repo" remote add origin https://github.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b zadanie "$T/wt" 2>/dev/null
+git -C "$T/wt" -c user.name=t -c user.email=t@t commit -q --allow-empty -m b
+git -C "$T/wt" -c user.name=t -c user.email=t@t commit -q --allow-empty -m c; glowa=$(git -C "$T/wt" rev-parse HEAD); git -C "$T/wt" reset -q --hard HEAD~1
+stan="gh() { printf 'merged\tzadanie\t%s\t#8\n' $glowa; }; stan_worktree '$T/wt'; echo \"\$WT_STAN|\$WT_OPIS\""
+out=$(bash -c "$zaladuj; $stan")
+[ "${out%%|*}" = zbedny ] && ok "4m worktree: wcześniejsza wersja scalonego PR-a zbędna" || zle "4m worktree: $out"
+git -C "$T/wt" -c user.name=t -c user.email=t@t commit -q --allow-empty -m lokalny
+out=$(bash -c "$zaladuj; $stan")
+[ "${out%%|*}" = w_toku ] && ok "4m2 worktree: commit spoza scalonego PR-a zostaje" || zle "4m2 worktree: $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"
