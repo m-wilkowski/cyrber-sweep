@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.8
+Version:        0.4.9
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,12 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Tue Dec 22 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.9-1
+- Step 3: remove worktrees whose HEAD is an earlier version of a merged PR
+- Step 3: separate timing for the worktree check
+- Summary: worktrees in progress and to check add up to the total
+- Timer log: the skipped plugins note follows the manual updates section
+
 * Mon Dec 21 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.8-1
 - Step 1: third metadata attempt from the Fedora main server when the mirror is behind
 - Step 4: a VM tap interface is not a VPN; Wi-Fi advice for slow downloads
