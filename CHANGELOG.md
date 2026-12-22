@@ -2,6 +2,12 @@
 
 ## Nieopublikowane
 
+## 0.4.10 (22.12.2026)
+
+- Sprawdzanie worktree w kroku 3 i w przebiegu z timera trwa krócej, bo sweep pobiera listy PR/MR do ośmiu repozytoriów naraz (79 worktree z 10 repozytoriów: około 13 s zamiast 21 s); milczący serwer GitLaba nadal czeka raz.
+- Krok 5 liczy rozmiary pamięci podręcznej po cztery katalogi naraz.
+- Log kroku 5 podaje czas jego części: programów i pozostałości, worktree i pamięci podręcznej.
+
 ## 0.4.9 (22.12.2026)
 
 - Krok 3 usuwa czysty worktree, którego HEAD jest wcześniejszą wersją scalonego PR/MR, zamiast zostawiać go z opisem „scalony, ale HEAD inny niż w PR”; commit spoza PR-a nadal chroni katalog.
