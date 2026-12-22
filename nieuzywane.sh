@@ -274,7 +274,8 @@ raport_worktree() {
 
 raport_pamieci_podrecznej() {
     local wiersze
-    wiersze=$(du -s "$HOME"/.cache/* "$HOME/.npm/_cacache" "$HOME/.cargo/registry" 2>/dev/null |
+    # Po cztery katalogi naraz: 22.12.2026 jeden du na całość trwał przy zimnej pamięci 16 s.
+    wiersze=$(printf '%s\0' "$HOME"/.cache/* "$HOME/.npm/_cacache" "$HOME/.cargo/registry" | xargs -0 -P4 -n1 du -s 2>/dev/null |
         sort -rn | head -5 | while read -r kb sciezka; do
             printf '   %s GB  %s\n' "$(gb $((kb * 1024)) 1)" "${sciezka/#$HOME/\~}"
         done)
@@ -454,6 +455,7 @@ kroki_wlasciciela() {
 }
 
 krok_nieuzywanych() {
+    local CZASY=() t=$EPOCHREALTIME
     zapisz_uzycie
     raport_aplikacji
     echo
@@ -477,9 +479,13 @@ krok_nieuzywanych() {
     echo
     raport_wiszacych
     echo
+    odmierz "$(t 'programs and leftovers')" "$t"; t=$EPOCHREALTIME
     raport_worktree
+    odmierz worktree "$t"; t=$EPOCHREALTIME
     echo
     raport_pamieci_podrecznej
+    odmierz "$(t caches)" "$t"
+    echo "-- $(t 'Step time: %s' "$(printf '%s, ' "${CZASY[@]}" | sed 's/, $//')")" | tylko_do_logu
     local n
     n=$(( $(grep -c . <<<"${NIEUZYWANE_APLIKACJE:-}") + ${#BEZ_AKTUALIZACJI[@]} + ${#OSIEROCONE[@]} + ${#STARE_KOPIE[@]} + ${#MARTWE_JEDNOSTKI[@]} + ${#STARE_KLUCZE[@]} + ${#STARE_REPO[@]} + ${#NIEUZYWANE_OBRAZY[@]} + ${#POZOSTALOSCI_FLATPAK[@]} + ${#PUSTE_REPO[@]} + ${#STARE_WORKTREE[@]} ))
     # Pakiety spoza repo i worktree w toku nie są śmieciami, ale podsumowanie o nich mówi:

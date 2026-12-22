@@ -1575,6 +1575,9 @@ msgstr "spoza repo: %s"
 msgid "worktrees in progress: %s"
 msgstr "worktree w toku: %s"
 
+msgid "programs and leftovers"
+msgstr "programy i pozostałości"
+
 msgid "worktrees: %s in progress, %s to check in step 5"
 msgstr "worktree: %s w toku, %s do sprawdzenia w kroku 5"
 
