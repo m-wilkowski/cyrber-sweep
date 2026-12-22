@@ -422,8 +422,9 @@ sprzatanie() {
     czysc_pythony_uv
     czysc_kopie_sweep
     czysc_klucze_i_repo
-    czysc_worktree
     odmierz "$(t 'old versions')" "$t"; t=$EPOCHREALTIME
+    czysc_worktree
+    odmierz worktree "$t"; t=$EPOCHREALTIME
     pokaz "-- $(t 'hygiene: leftovers without a program and unchanged for %s days' "$HIGIENA_DNI")"
     czysc_pozostalosci
     if [ "$HIGIENA_KWARANTANNA" -gt 0 ] && [ "${PLAN:-0}" -eq 1 ]; then
