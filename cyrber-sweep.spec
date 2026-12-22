@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.9
+Version:        0.4.10
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Tue Dec 22 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.10-1
+- Worktree check: fetch PR/MR lists of up to eight repositories at once
+- Step 5: measure cache sizes in parallel, log the time of each part
+
 * Tue Dec 22 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.9-1
 - Step 3: remove worktrees whose HEAD is an earlier version of a merged PR
 - Step 3: separate timing for the worktree check
