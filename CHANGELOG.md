@@ -2,6 +2,13 @@
 
 ## Nieopublikowane
 
+## 0.4.9 (22.12.2026)
+
+- Krok 3 usuwa czysty worktree, którego HEAD jest wcześniejszą wersją scalonego PR/MR, zamiast zostawiać go z opisem „scalony, ale HEAD inny niż w PR”; commit spoza PR-a nadal chroni katalog.
+- Podsumowanie podaje osobno worktree w toku i do sprawdzenia („worktree: 79 w toku, 4 do sprawdzenia w kroku 5”), a obie liczby sumują się do wszystkich.
+- Log kroku 3 podaje czas sprawdzania worktree osobno, a nie w pozycji „stare wersje”.
+- W logu przebiegu z timera uwaga o pominiętych wtyczkach stoi za sekcją „Aktualizacje do zrobienia ręcznie”, a nie w jej środku.
+
 ## 0.4.8 (21.12.2026)
 
 - Krok 4 nie pokazuje już interfejsu tap maszyny wirtualnej (libvirt `vnet0`) jako VPN.
