@@ -162,7 +162,8 @@ nowy; out=$(uruchom 'uv() { [ "$*" = "tool upgrade --all" ] && echo "warning: Th
 grep -qP "^uwaga\tNarzędzia\t.*markitdown.*0\.0\.2.*all\t.*\tuv tool install --force 'markitdown\[all\]>0\.0\.2'$" "$T/pods" && ok "W26 uwaga o narzędziu uv bez extra" || zle "W26: $out | $(cat "$T/pods" 2>/dev/null)"
 
 # W27. Krok 5: worktree pokazane osobno (bez PR, zmiany, commity tylko lokalnie) mają liczbę w podsumowaniu
-#      (17.12.2026 trzy takie stały tylko w kroku 5).
+#      (17.12.2026 trzy takie stały tylko w kroku 5), a obie liczby sumują się do wszystkich worktree
+#      (22.12.2026 „w toku: 83, 4 do sprawdzenia” przy 79 w toku w kroku 5).
 nowy; mkdir -p "$T/a" "$T/b"
 out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1; }
     stan_worktree() { WT_SERWER=""; WT_GALAZ=x; if [ "$1" = "$T/a" ]; then WT_STAN=w_toku WT_OPIS="!1 open"; else WT_STAN=w_toku WT_OPIS="bez PR"; fi; }
@@ -171,6 +172,6 @@ out=$(uruchom 'lista_worktree() { printf "%s\n" "$T/a" "$T/b"; }; du() { echo 1;
         raport_pamieci_podrecznej; do eval "$f() { :; }"; done
     BEZ_AKTUALIZACJI=() OSIEROCONE=() STARE_KOPIE=() MARTWE_JEDNOSTKI=() STARE_KLUCZE=() STARE_REPO=() NIEUZYWANE_OBRAZY=()
     POZOSTALOSCI_FLATPAK=() PUSTE_REPO=() OBCE_PAKIETY=(); krok_nieuzywanych')
-grep -qP '^ok\tNieużywane\t.*worktree w toku: 2, 1 do sprawdzenia w kroku 5' "$T/pods" && ok "W27 worktree do sprawdzenia w podsumowaniu" || zle "W27: $out | $(cat "$T/pods" 2>/dev/null)"
+grep -qP '^ok\tNieużywane\t.*worktree: 1 w toku, 1 do sprawdzenia w kroku 5' "$T/pods" && ok "W27 worktree do sprawdzenia w podsumowaniu" || zle "W27: $out | $(cat "$T/pods" 2>/dev/null)"
 
 rm -rf "$S"/t.*; exit $wynik
