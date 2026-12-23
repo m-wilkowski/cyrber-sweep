@@ -268,4 +268,21 @@ siec27=${siec27/'case "$*" in "neigh show"'/'case "$*" in "-d link show vnet0") 
 nowy; out=$(BEZ_PREDKOSCI=1 uruchom "$siec27; raport_sieci")
 grep -qE 'VPN: Firma tun0(;|$)' <<<"$out" && ok "27 tap maszyny wirtualnej to nie VPN" || zle "27: $(grep VPN <<<"$out")"
 
+# 28. Awaria interpretera należy do skryptu: 22.12.2026 node-22 z /runner.mjs padł 4 razy w piaskownicy
+#     z limitem 64 MB i raport ogłosił „pada regularnie: node-22”. Skrypt spoza hosta znika jak usunięty
+#     program, a istniejący stoi na liście i w uwadze obok interpretera.
+nowy; teraz=$(date +%s); : >"$T/serwer.mjs"
+zrzuty() { python3 -I -c 'import json,sys
+for cmd in sys.argv[2:]:
+    for i in range(3): print(json.dumps({"COREDUMP_EXE": cmd.split()[0].removeprefix("$\x27"), "COREDUMP_CGROUP": "/user.slice", "COREDUMP_CMDLINE": cmd, "COREDUMP_TIMESTAMP": str((int(sys.argv[1]) - 600) * 1000000)}))' "$teraz" "$@" >"$T/zrzuty.json"; }
+zrzuty "/usr/bin/bash --max-old-space-size=64 /nie-ma/runner.mjs"
+out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+! grep -qE 'bash|pada regularnie' <<<"$out" && ok "28a skrypt z piaskownicy bez uwagi" || zle "28a: $out"
+zrzuty "\$'/usr/bin/bash --opcja $T/serwer.mjs'"
+out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q "3× /usr/bin/bash $T/serwer.mjs (" <<<"$out" && grep -q 'pada regularnie: bash (serwer.mjs),' <<<"$out" && ok "28b skrypt obok interpretera" || zle "28b: $out"
+zrzuty "/usr/bin/bash -c /nie-ma/polecenie"
+out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q 'pada regularnie: bash,' <<<"$out" && ok "28c kod z -c to nie skrypt" || zle "28c: $out"
+
 rm -rf "$S"/t.*; exit $wynik

@@ -483,9 +483,20 @@ kontrola_awarii() {
     # /etc/passwd i raport schował jego regularne awarie jako „w kontenerze”. Awarie programu, którego
     # na hoście już nie ma (anydesk odinstalowany po 24.11), nie wymagają reakcji i znikają z listy.
     awarie=$(journalctl -q --no-pager --since -7d MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1 -o json \
-            --output-fields=COREDUMP_EXE,COREDUMP_CGROUP,COREDUMP_TIMESTAMP 2>/dev/null | FORMAT_DNIA=$FORMAT_DNIA python3 -c '
+            --output-fields=COREDUMP_EXE,COREDUMP_CGROUP,COREDUMP_CMDLINE,COREDUMP_TIMESTAMP 2>/dev/null | FORMAT_DNIA=$FORMAT_DNIA python3 -c '
 import json, os, re, sys, time
 grupy = {}
+# Awaria interpretera należy do skryptu: pierwszy argument bez „-”, chyba że wcześniej jest kod (-c, -e, -m, -p).
+# systemd-coredump zapisuje polecenie ze znakami specjalnymi w postaci $\x27...\x27.
+def skrypt(exe, polecenie):
+    if not re.match(r"(node|python|perl|ruby|bash|sh|php|deno|bun)[\d.-]*$", os.path.basename(exe)):
+        return ""
+    for arg in polecenie.removeprefix("$\x27").removesuffix("\x27").split()[1:]:
+        if re.match(r"-[cemp]|--(eval|print)", arg):
+            return ""
+        if not arg.startswith("-"):
+            return arg
+    return ""
 for linia in sys.stdin:
     a = json.loads(linia)
     if "COREDUMP_EXE" not in a or "COREDUMP_TIMESTAMP" not in a:
@@ -496,8 +507,12 @@ for linia in sys.stdin:
         kont = 2
     if not kont and not os.path.exists(a["COREDUMP_EXE"]):
         continue
+    plik = skrypt(a["COREDUMP_EXE"], a.get("COREDUMP_CMDLINE", ""))
+    # Skryptu z piaskownicy (bwrap) nie ma na hoście, tak jak odinstalowanego programu.
+    if not kont and plik.startswith("/") and not os.path.exists(plik):
+        continue
     t = int(a["COREDUMP_TIMESTAMP"])
-    g = grupy.setdefault((a["COREDUMP_EXE"], kont), [0, 0, set()])
+    g = grupy.setdefault(((a["COREDUMP_EXE"] + " " + plik).strip(), kont), [0, 0, set()])
     g[0] += 1; g[1] = max(g[1], t)
     g[2].add(time.strftime("%F", time.localtime(t / 1e6)))
 for (exe, kont), (n, t, dni) in sorted(grupy.items(), key=lambda x: -x[1][0]):
@@ -516,7 +531,7 @@ for (exe, kont), (n, t, dni) in sorted(grupy.items(), key=lambda x: -x[1][0]):
           kiedy = (dni == 1 && !s) ? sprintf(seria, d) : sprintf(ostatnio, d) (dni > 1 ? ", " sprintf(dni_awarii, dni) : "")
           printf "   %d× %s (%s%s)\n", n, $0, (k == 1 ? w_kontenerze : k == 2 ? w_budowie : ""), kiedy }' <<<"$awarie"
     local regularne
-    regularne=$(awk '$1 >= 3 && !$2 && ($3 > 1 || $4) { n = split($6, c, "/"); print c[n] }' <<<"$awarie" | paste -sd' ')
+    regularne=$(awk '$1 >= 3 && !$2 && ($3 > 1 || $4) { n = split($6, c, "/"); m = split($7, s, "/"); print c[n] (m ? " (" s[m] ")" : "") }' <<<"$awarie" | paste -sd' ')
     [ -n "$regularne" ] && uwaga_stanu Zdrowie "$(t 'crashes regularly: %s, details: coredumpctl info NAME' "$regularne")"
     awk '$1 >= 3 && $2 == 1 { j = 1 } END { exit !j }' <<<"$awarie" &&
         echo "   $(t '(crashes in a container concern the image, not the system; podman ps -a shows whether the container still exists)')"
