@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.11 (23.12.2026)
+
 - Lista awarii w kroku 4 podaje przy Node, Pythonie i innych interpreterach nazwę skryptu, a awarie skryptu, którego nie ma na dysku (np. z piaskownicy), nie dają uwagi „pada regularnie”.
 - Powiadomienie po przebiegu z timera nie ginie już razem z usługą, bo sweep kończy pracę dopiero po jego uruchomieniu.
 
