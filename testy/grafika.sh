@@ -80,6 +80,12 @@ rm -f "$S/systemd-run.log"; nowy
 uruchom 'notify-send() { :; }; export -f notify-send; wynik uwaga Sieć "wolno"; powiadom; wait' >/dev/null
 grep -q -- '--user' "$S/systemd-run.log" 2>/dev/null && ! grep -q -- '--scope' "$S/systemd-run.log" && ok "G11f dymek czeka poza jednostką terminala" || zle "G11f: $(cat "$S/systemd-run.log" 2>&1)"
 
+# G11g. Przebieg z timera kończy się od razu po dymku, a systemd ubija wtedy procesy usługi: 23.12.2026
+# systemd-run zginął, zanim założył jednostkę, i dymek przepadł. Jednostka ma istnieć przed końcem powiadom.
+nowy; mkdir "$T/bin"; printf '#!/bin/sh\nsleep 0.5; : >"%s/jednostka"\n' "$T" >"$T/bin/systemd-run"; chmod +x "$T/bin/systemd-run"
+out=$(PATH=$T/bin:$PATH uruchom 'wynik uwaga Sieć "wolno"; powiadom; [ -e "$T/jednostka" ] && echo ZALOZONA')
+grep -q ZALOZONA <<<"$out" && ok "G11g przebieg czeka na założenie jednostki dymku" || zle "G11g dymek startuje po końcu przebiegu: $out"
+
 # G12. sweep --report pokazuje ostatni log od podsumowania, bez nowego przebiegu i bez nowego logu.
 nowy; mkdir -p "$T/stan/cyrber-sweep"; printf 'stary\n━━ Podsumowanie\nSTARY\n' >"$T/stan/cyrber-sweep/2026-12-06_080000.log"
 printf 'krok\n━━ Podsumowanie  08:53\nNOWY\n' >"$T/stan/cyrber-sweep/2026-12-07_085050.log"; touch -d '1 hour ago' "$T/stan/cyrber-sweep/2026-12-06_080000.log"

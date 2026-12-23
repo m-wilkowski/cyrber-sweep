@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Powiadomienie po przebiegu z timera nie ginie już razem z usługą, bo sweep kończy pracę dopiero po jego uruchomieniu.
+
 ## 0.4.10 (22.12.2026)
 
 - Sprawdzanie worktree w kroku 3 i w przebiegu z timera trwa krócej, bo sweep pobiera listy PR/MR do ośmiu repozytoriów naraz (79 worktree z 10 repozytoriów: około 13 s zamiast 21 s); milczący serwer GitLaba nadal czeka raz.
