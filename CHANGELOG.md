@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Lista awarii w kroku 4 podaje przy Node, Pythonie i innych interpreterach nazwę skryptu, a awarie skryptu, którego nie ma na dysku (np. z piaskownicy), nie dają uwagi „pada regularnie”.
+
 ## 0.4.10 (22.12.2026)
 
 - Sprawdzanie worktree w kroku 3 i w przebiegu z timera trwa krócej, bo sweep pobiera listy PR/MR do ośmiu repozytoriów naraz (79 worktree z 10 repozytoriów: około 13 s zamiast 21 s); milczący serwer GitLaba nadal czeka raz.
