@@ -222,6 +222,7 @@ zapisz_uwagi() {
 # Dymek czeka na kliknięcie w osobnej usłudze menedżera użytkownika (systemd-run --user), bo zamknięcie
 # okna terminala zabija wszystkie procesy jego jednostki, a przebieg kończy się od razu. Zakres (--scope)
 # nie wystarcza przy usłudze timera: proces zostaje w jej cgroup i ginie razem z nią.
+# systemd-run wraca po założeniu jednostki, więc działa na pierwszym planie: w tle ginął z usługą timera.
 powiadom() {
     local pozycje ile pierwsza
     pozycje=$(uwagi_przebiegu | awk -F'\t' '{ print $1 ": " $2 }')
@@ -235,7 +236,7 @@ powiadom() {
                     -A default="$1" -A raport="$1" "$2" "$3") in
                 default|raport) "$4" --report >/dev/null ;;
             esac' _ "$(t 'Show report')" "$(tn "$ile" '%d item needs attention' '%d items need attention' "$ile")" \
-            "$pierwsza" "$MODULY/sweep" &
+            "$pierwsza" "$MODULY/sweep"
 }
 
 # w_terminalu POLECENIE: uruchamia POLECENIE w nowym oknie Ptyxisa, które czeka na Enter po końcu.
