@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.10
+Version:        0.4.11
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Wed Dec 23 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.11-1
+- Timer: finish only after the notification has started
+- Step 4: name the script behind interpreter crashes, skip scripts missing from disk
+
 * Tue Dec 22 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.10-1
 - Worktree check: fetch PR/MR lists of up to eight repositories at once
 - Step 5: measure cache sizes in parallel, log the time of each part
