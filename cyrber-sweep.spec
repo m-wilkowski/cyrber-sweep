@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.11
+Version:        0.4.12
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Fri Dec 25 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.12-1
+- Steps 4 and 5: read the dnf metadata refreshed in step 1, also from the Fedora main server
+- Step 4: name the program that filled the whole journal, not only the last hour
+
 * Wed Dec 23 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.11-1
 - Timer: finish only after the notification has started
 - Step 4: name the script behind interpreter crashes, skip scripts missing from disk
