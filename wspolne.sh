@@ -16,8 +16,10 @@ SZEROKOSC=$(tput cols 2>/dev/null || echo 78)
 
 # `dnf -C` bez roota czyta ~/.cache/libdnf5, którego nic nie odświeża: 24.11.2026 cache z 17.11 nie znał
 # dbip-lite z repo updates i krok 5 meldował je jako pakiety spoza repozytoriów. Krok 1 odświeża cache roota.
+# DNF_ZRODLO z kroku 1 wskazuje katalog cache „updates”: bez niego 25.12.2026 krok 4 nie znalazł metadanych.
+DNF_ZRODLO=()
 dnf() {
-    if [ "${1:-}" = -C ]; then shift; command dnf -C --setopt=cachedir=/var/cache/libdnf5 "$@"; else command dnf "$@"; fi
+    if [ "${1:-}" = -C ]; then shift; command dnf -C --setopt=cachedir=/var/cache/libdnf5 "${DNF_ZRODLO[@]}" "$@"; else command dnf "$@"; fi
 }
 
 # Filtr ekranu: pogrubia nagłówki „-- ”, wyróżnia uwagi i błędy.
