@@ -1089,8 +1089,8 @@ msgstr "(awarie w kontenerze dotyczą obrazu, nie systemu; podman ps -a pokaże,
 msgid "System journal:"
 msgstr "Dziennik systemowy:"
 
-msgid "%%s (%%d%%%% of the lines from the last hour)"
-msgstr "%%s (%%d%%%% linii z ostatniej godziny)"
+msgid "%%s (%%d%%%% of the lines)"
+msgstr "%%s (%%d%%%% linii)"
 
 msgid "the journal holds less than a week"
 msgstr "dziennik mieści mniej niż tydzień"
