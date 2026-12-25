@@ -84,6 +84,14 @@ nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date 
         *) echo "Dec 05 10:00:00 host gaduła[1]: linia" ;; esac; }; kontrola_dziennika')
 sprawdz "U16 krótki dziennik" '^uwaga\tZdrowie\t.*gaduła'
 
+# U16b. Sprawcą jest ten, kto zapełnił cały dziennik, a nie ostatnią godzinę: 25.12.2026 uwaga wskazała
+# dracut (44% godziny po aktualizacji jądra), choć najwięcej linii z 3 dni zostawił dockerd.
+nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date +%s) - 2 * 86400 )).0 host a: b" ;;
+        *--disk-usage*) echo "Archived and active journals take up 10.0M in the file system." ;;
+        *"--since -1h"*) echo "Dec 05 10:00:00 host dracut[1]: linia" ;;
+        *) printf "Dec 05 10:00:00 host %s: linia\n" "dockerd[1]" "dockerd[1]" "dockerd[2]" "dracut[1]" ;; esac; }; kontrola_dziennika')
+sprawdz "U16b sprawca z całego dziennika" '^uwaga\tZdrowie\t.*dockerd \(75%'
+
 # U17. Zdrowie: mniej niż 10% miejsca na dysku (pozostałe sprawdzenia zdrowia wyłączone).
 nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
     raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }

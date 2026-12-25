@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Uwaga o dzienniku krótszym niż tydzień wskazuje program, który zapisał najwięcej linii w całym dzienniku, a nie w ostatniej godzinie.
+
 ## 0.4.11 (23.12.2026)
 
 - Lista awarii w kroku 4 podaje przy Node, Pythonie i innych interpreterach nazwę skryptu, a awarie skryptu, którego nie ma na dysku (np. z piaskownicy), nie dają uwagi „pada regularnie”.
