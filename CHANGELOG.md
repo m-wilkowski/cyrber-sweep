@@ -2,6 +2,9 @@
 
 ## Nieopublikowane
 
+- Gdy krok 1 bierze metadane `updates` z serwera głównego Fedory, kroki 4 i 5 czytają ten sam cache, więc sprawdzenie poprawek bezpieczeństwa nie kończy się błędem, a sprawdzenie restartu nie pobiera metadanych od nowa.
+- Lista pakietów, które dnf zostawił po kroku 1, powstaje z metadanych odświeżonych w tym przebiegu, a nie ze starszego cache użytkownika.
+
 ## 0.4.11 (23.12.2026)
 
 - Lista awarii w kroku 4 podaje przy Node, Pythonie i innych interpreterach nazwę skryptu, a awarie skryptu, którego nie ma na dysku (np. z piaskownicy), nie dają uwagi „pada regularnie”.
