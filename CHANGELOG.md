@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.12 (25.12.2026)
+
 - Uwaga o dzienniku krótszym niż tydzień wskazuje program, który zapisał najwięcej linii w całym dzienniku, a nie w ostatniej godzinie.
 - Gdy krok 1 bierze metadane `updates` z serwera głównego Fedory, kroki 4 i 5 czytają ten sam cache, więc sprawdzenie poprawek bezpieczeństwa nie kończy się błędem, a sprawdzenie restartu nie pobiera metadanych od nowa.
 - Lista pakietów, które dnf zostawił po kroku 1, powstaje z metadanych odświeżonych w tym przebiegu, a nie ze starszego cache użytkownika.
