@@ -104,8 +104,8 @@ kontrola_restartu() {
     # -C: bez tego dnf pobiera metadane od nowa (02.10.2026: 71 s, z czego 62 s jedno repo zewnętrzne).
     # Werdykt z tekstu, nie z kodu wyjścia: brak cache'u dla jednego repo też dawał kod 1
     # i fałszywe „TAK” (05.10.2026, 10 minut po reboocie).
-    local restart jadro akmod cache=(-C)
-    restart=$(sudo env LC_ALL=C dnf -C needs-restarting -r 2>&1)
+    local restart jadro akmod cache=(-C "${DNF_ZRODLO[@]}")
+    restart=$(sudo env LC_ALL=C dnf -C "${DNF_ZRODLO[@]}" needs-restarting -r 2>&1)
     # Powtórka bez -C pobiera metadane i wypisuje paski postępu; log dostaje powód powtórki,
     # a lista pakietów tylko linie „  * nazwa” (07.10.2026 paski trafiły na listę).
     if ! grep -qE 'Reboot is required|should not be necessary' <<<"$restart"; then
@@ -354,6 +354,12 @@ kontrola_zapory() {
     # Bez sprawdzenia kodu błąd dnf dawał pustą listę i fałszywe „wszystkie zainstalowane”.
     lista=$(dnf -C updateinfo list --security 2>/dev/null)
     kod=$?
+    # --status nie zna źródła z ostatniego kroku 1, więc zwykłe źródło może nie mieć jeszcze cache.
+    if [ "$kod" -ne 0 ]; then
+        sudo -n dnf makecache -q "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" >/dev/null 2>&1
+        lista=$(dnf -C updateinfo list --security 2>/dev/null)
+        kod=$?
+    fi
     if [ "$kod" -ne 0 ]; then
         uwaga_stanu Bezpieczeństwo "$(t 'security fix check failed (dnf -C updateinfo, code %s)' "$kod")"
         return 0

@@ -285,4 +285,27 @@ zrzuty "/usr/bin/bash -c /nie-ma/polecenie"
 out=$(uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
 grep -q 'pada regularnie: bash,' <<<"$out" && ok "28c kod z -c to nie skrypt" || zle "28c: $out"
 
+# 29. Metadane z serwera głównego Fedory leżą w osobnym katalogu cache. 25.12.2026 krok 4 szukał ich pod
+#     zwykłym źródłem: poprawki „nie udało się sprawdzić”, a restart pobierał metadane od nowa. Atrapa dnf
+#     zna tylko cache serwera głównego i cache roota.
+mkdir -p "$S/bin29"; cat >"$S/bin29/dnf" <<'ATRAPA'
+#!/bin/bash
+echo "$*" >>"$T/wywolania"
+case "$*" in *makecache*) : >"$T/zwykly"; exit 0 ;; esac
+[[ $* != *-C* || $* == *updates.baseurl=https://glowny/* || -e $T/zwykly ]] || { echo 'no cache for repository "updates"'; exit 1; }
+case "$*" in
+    *needs-restarting*) echo "Reboot should not be necessary." ;;
+    *check-upgrade*) [[ $* == *cachedir=/var/cache/libdnf5* ]] || exit 1 ;;
+esac
+ATRAPA
+printf '#!/bin/bash\nwhile [[ $1 == env || $1 == -n || $1 == *=* ]]; do shift; done\nexec "$@"\n' >"$S/bin29/sudo"; chmod +x "$S"/bin29/*
+zrodlo='DNF_ZRODLO=(--setopt=updates.metalink= --setopt=updates.baseurl=https://glowny/); firewall-cmd() { echo running; }'
+nowy; out=$(PATH="$S/bin29:$PATH" uruchom "$zrodlo; kontrola_zapory; kontrola_restartu")
+! grep -qE 'nie udało się|niepełny' <<<"$out" && ! grep -q makecache "$T/wywolania" && ok "29a krok 4 czyta cache serwera głównego" || zle "29a: $out"
+nowy; out=$(PATH="$S/bin29:$PATH" uruchom "$zrodlo; raport_dnf")
+grep -q 'wszystkie pakiety' <<<"$out" && ok "29b zaległe pakiety z cache roota" || zle "29b: $out"
+# Sam --status po takim przebiegu nie zna źródła z kroku 1, więc pobiera metadane raz.
+nowy; out=$(PATH="$S/bin29:$PATH" uruchom 'firewall-cmd() { echo running; }; kontrola_zapory; kontrola_restartu')
+! grep -qE 'nie udało się|niepełny' <<<"$out" && [ "$(grep -c makecache "$T/wywolania")" = 1 ] && ok "29c --status pobiera brakujące metadane" || zle "29c: $out"
+
 rm -rf "$S"/t.*; exit $wynik

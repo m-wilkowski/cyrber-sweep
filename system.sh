@@ -187,7 +187,6 @@ raport_fedory() {
 # idzie do serwera głównego Fedory, a DNF_ZRODLO trzyma to źródło dla dnf upgrade w kroku 1,
 # bo inne źródło to inny katalog cache.
 DNF_OPCJE=(--setopt=optional_metadata_types=comps,updateinfo,filelists)
-DNF_ZRODLO=()
 swieze_metadane_dnf() {
     local proba katalog wzorzec
     for proba in 1 2 3; do
@@ -375,7 +374,7 @@ aktualizuj_system() {
 raport_dnf() {
     [ "${OFFLINE:-0}" -eq 1 ] && return 0
     local lista kod
-    lista=$(dnf -q -C check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
+    lista=$(dnf -C -q check-upgrade "${DNF_OPCJE[@]}" 2>>"$LOG"); kod=$?
     if [ "$kod" -eq 100 ]; then
         RECZNE=$((RECZNE + 1))
         lista=$(awk 'NF >= 3 {sub(/\.[^.]*$/, "", $1); print $1}' <<<"$lista" | sort -u)
