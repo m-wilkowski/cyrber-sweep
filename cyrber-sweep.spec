@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.12
+Version:        0.4.13
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,12 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Sat Dec 26 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.13-1
+- Step 4: report when the system ran out of memory and what the kernel killed
+- Step 4: skip known container SELinux denials and temporary scripts, count Podman containers together in the journal
+- Faster runs: container sizes in the background, worktrees checked in parallel, one query for Docker volumes
+- Fedora mirror behind: download only the updates metadata again
+
 * Fri Dec 25 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.12-1
 - Steps 4 and 5: read the dnf metadata refreshed in step 1, also from the Fedora main server
 - Step 4: name the program that filled the whole journal, not only the last hour

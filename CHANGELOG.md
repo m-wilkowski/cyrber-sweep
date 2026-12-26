@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.13 (26.12.2026)
+
 - Krok 4 pokazuje, kiedy systemowi zabrakło pamięci i które programy zabiło jądro; brak pamięci z ostatniej doby daje uwagę, a przekroczony limit kontenera albo jednostki zwykłą linię.
 - Odmowy SELinux, które dostaje zamknięty kontener przy devpts i kluczach sesji albo nft przy pliku z przekierowanym wynikiem, należą do znanych przypadków i nie dają uwagi.
 - Uwaga o krótkim dzienniku liczy kontenery Podmana razem, zamiast wskazywać program, który pisze mniej od nich.
