@@ -308,4 +308,22 @@ grep -q 'wszystkie pakiety' <<<"$out" && ok "29b zaległe pakiety z cache roota"
 nowy; out=$(PATH="$S/bin29:$PATH" uruchom 'firewall-cmd() { echo running; }; kontrola_zapory; kontrola_restartu')
 ! grep -qE 'nie udało się|niepełny' <<<"$out" && [ "$(grep -c makecache "$T/wywolania")" = 1 ] && ok "29c --status pobiera brakujące metadane" || zle "29c: $out"
 
+# 30. Zamknięty kontener odbija się od devpts i kluczy hosta, a nft dopisuje do pliku, do którego powłoka
+#     przekierowała wynik (26.12.2026: 656 takich odmów po nocy testów). Kontener przy innym typie albo
+#     innej klasie obiektu nadal daje uwagę.
+avc30='getenforce() { echo Enforcing; }; journalctl() { local w; for w in "${ODMOWY[@]}"; do set -- $w
+    echo "audit: avc:  denied { x } comm=\"$1\" scontext=u:r:$2:s0:c1,c2 tcontext=u:object_r:$3:s0 tclass=$4 permissive=0"; done; }; kontrola_selinux'
+nowy; out=$(uruchom "ODMOWY=('clickhouse-serv container_t devpts_t filesystem' 'ssh container_t spc_t key' 'nft iptables_t cache_home_t file'); $avc30")
+! grep -q UWAGA <<<"$out" && ok "30a odmowy kontenera i nft bez uwagi" || zle "30a: $out"
+for w in 'x container_t spc_t process' 'x container_t devpts_t chr_file' 'x container_t user_home_t file' 'iptables iptables_t cache_home_t file'; do
+    nowy; out=$(uruchom "ODMOWY=('$w'); $avc30")
+    grep -q UWAGA <<<"$out" && ok "30b uwaga: $w" || zle "30b $w: $out"
+done
+
+# 31. Skrypt z ~/.cache to praca tymczasowa (26.12.2026 kotwica.py z katalogu roboczego padł 4 razy w tej
+#     samej sekundzie i dał „pada regularnie”): zostaje na liście, uwagi nie ma.
+nowy; mkdir -p "$T/.cache/robocze"; : >"$T/.cache/robocze/proba.py"; zrzuty "/usr/bin/python3 $T/.cache/robocze/proba.py"
+out=$(HOME=$T uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
+grep -q '3× /usr/bin/python3 .*proba.py (skrypt tymczasowy' <<<"$out" && ! grep -q 'pada regularnie' <<<"$out" && ok "31 skrypt z ~/.cache bez uwagi" || zle "31: $out"
+
 rm -rf "$S"/t.*; exit $wynik

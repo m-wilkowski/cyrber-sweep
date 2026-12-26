@@ -1077,6 +1077,9 @@ msgstr "%%s dni z awariami"
 msgid "in a container, "
 msgstr "w kontenerze, "
 
+msgid "temporary script, "
+msgstr "skrypt tymczasowy, "
+
 msgid "in a build, "
 msgstr "w budowie, "
 
@@ -1097,6 +1100,8 @@ msgstr "w całym systemie, ostatnio %s: %s"
 
 msgid "at the limit of a container or unit, not the system: %s"
 msgstr "na limicie kontenera albo jednostki, nie systemu: %s"
+msgid "Podman containers"
+msgstr "kontenery Podmana"
 
 msgid "System journal:"
 msgstr "Dziennik systemowy:"
