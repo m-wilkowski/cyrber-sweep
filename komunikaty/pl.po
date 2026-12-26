@@ -1077,6 +1077,9 @@ msgstr "%%s dni z awariami"
 msgid "in a container, "
 msgstr "w kontenerze, "
 
+msgid "temporary script, "
+msgstr "skrypt tymczasowy, "
+
 msgid "in a build, "
 msgstr "w budowie, "
 
@@ -1085,6 +1088,9 @@ msgstr "pada regularnie: %s, szczegóły: coredumpctl info NAZWA"
 
 msgid "(crashes in a container concern the image, not the system; podman ps -a shows whether the container still exists)"
 msgstr "(awarie w kontenerze dotyczą obrazu, nie systemu; podman ps -a pokaże, czy kontener jeszcze istnieje)"
+
+msgid "Podman containers"
+msgstr "kontenery Podmana"
 
 msgid "System journal:"
 msgstr "Dziennik systemowy:"

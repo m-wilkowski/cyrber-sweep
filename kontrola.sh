@@ -312,7 +312,7 @@ kontrola_selinux() {
         uwaga_stanu Bezpieczeństwo "$(t 'SELinux in %s mode, does not protect the system' "${tryb:-$(t 'an unknown')}")"
     fi
     odmowy=$(journalctl -q --no-pager --since "$od" -t audit -t kernel 2>/dev/null | grep 'avc:  denied' |
-        sed -n 's/.*comm="\([^"]*\)".*scontext=[^:]*:[^:]*:\([^:]*\):.*tcontext=[^:]*:[^:]*:\([^:]*\):.*/\1 \3 \2/p' |
+        sed -n 's/.*comm="\([^"]*\)".*scontext=[^:]*:[^:]*:\([^:]*\):.*tcontext=[^:]*:[^:]*:\([^:]*\):[^ ]*\( tclass=\([a-z_]*\)\)\{0,1\}.*/\1 \3 \2 \5/p' |
         sort | uniq -c | sort -rn)
     if [ -z "$odmowy" ]; then
         echo "   $(t 'Denials %s: none' "$okres")"
@@ -332,10 +332,15 @@ kontrola_selinux() {
     # i restorecon sięgają do /dev, zanim udev nada etykiety (device_t; 06.12.2026 14 odmów na start),
     # a katalogu /dev/accel z NPU AMD (accelerator_device_t) polityka Fedory 45 nie przewiduje
     # dla nikogo (05.12.2026 Claude Code i ls, 06.12.2026 udev, lvm, restorecon).
+    # Siódmy: zamknięty kontener (container_t) próbuje zamontować devpts i czyta klucze sesji, z której wystartował.
+    # Ósmy: nft dopisuje wynik do pliku w ~/.cache, do którego powłoka przekierowała wyjście (oba 26.12.2026).
+    # Klasa obiektu zawęża wyjątek: ten sam kontener przy procesie albo pliku hosta nadal daje uwagę.
     local inne
     inne=$(awk '!($2 == "snapperd" || $3 == "container_init_t" || $4 == "container_init_t" ||
                   ($3 == "container_runtime_t" && $4 == "unconfined_t") ||
                   ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t" || $3 == "gconf_home_t")) ||
+                  ($4 == "container_t" && ($3 " " $5 == "devpts_t filesystem" || $3 " " $5 == "spc_t key")) ||
+                  ($2 == "nft" && $4 == "iptables_t" && $3 " " $5 == "cache_home_t file") ||
                   $3 == "device_t" || $3 == "accelerator_device_t")' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).
     if [ -z "$inne" ]; then
@@ -537,6 +542,9 @@ for linia in sys.stdin:
     # Skryptu z piaskownicy (bwrap) nie ma na hoście, tak jak odinstalowanego programu.
     if not kont and plik.startswith("/") and not os.path.exists(plik):
         continue
+    # Skrypt albo program z ~/.cache to praca tymczasowa: kont = 3.
+    if not kont and (plik or a["COREDUMP_EXE"]).startswith(os.path.expanduser("~/.cache/")):
+        kont = 3
     t = int(a["COREDUMP_TIMESTAMP"])
     g = grupy.setdefault(((a["COREDUMP_EXE"] + " " + plik).strip(), kont), [0, 0, set()])
     g[0] += 1; g[1] = max(g[1], t)
@@ -552,10 +560,10 @@ for (exe, kont), (n, t, dni) in sorted(grupy.items(), key=lambda x: -x[1][0]):
     # Seria z jednego dnia sprzed doby to zwykle test albo chwilowa awaria. 28.10.2026 aplikacja
     # desktopowa (6× przy stawianiu tunelu) i testowy Element (4× przy łatce) dostawały „pada regularnie”.
     awk -v seria="$(t 'a series %%s, quiet since then')" -v ostatnio="$(t 'last %%s')" -v dni_awarii="$(t '%%s days with crashes')" \
-        -v w_kontenerze="$(t 'in a container, ')" -v w_budowie="$(t 'in a build, ')" '
+        -v w_kontenerze="$(t 'in a container, ')" -v w_budowie="$(t 'in a build, ')" -v tymczasowy="$(t 'temporary script, ')" '
         { n = $1; k = $2; dni = $3; s = $4; d = $5; $1 = $2 = $3 = $4 = $5 = ""; sub(/^ +/, "")
           kiedy = (dni == 1 && !s) ? sprintf(seria, d) : sprintf(ostatnio, d) (dni > 1 ? ", " sprintf(dni_awarii, dni) : "")
-          printf "   %d× %s (%s%s)\n", n, $0, (k == 1 ? w_kontenerze : k == 2 ? w_budowie : ""), kiedy }' <<<"$awarie"
+          printf "   %d× %s (%s%s)\n", n, $0, (k == 1 ? w_kontenerze : k == 2 ? w_budowie : k == 3 ? tymczasowy : ""), kiedy }' <<<"$awarie"
     local regularne
     regularne=$(awk '$1 >= 3 && !$2 && ($3 > 1 || $4) { n = split($6, c, "/"); m = split($7, s, "/"); print c[n] (m ? " (" s[m] ")" : "") }' <<<"$awarie" | paste -sd' ')
     [ -n "$regularne" ] && uwaga_stanu Zdrowie "$(t 'crashes regularly: %s, details: coredumpctl info NAME' "$regularne")"
@@ -574,8 +582,11 @@ kontrola_dziennika() {
     echo "   $(tn "$dni" '%s on disk, history from %d day' '%s on disk, history from %d days' "$(czytelnie "$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]' | head -1 | LC_ALL=C numfmt --from=iec)")" "$dni")"
     if [ "$dni" -lt 7 ]; then
         # Cały dziennik, nie ostatnia godzina: tę po aktualizacji jądra zapełnia dracut (25.12.2026).
-        glosny=$(journalctl --no-pager -q -o short 2>/dev/null |
-            awk -v linii="$(t '%%s (%%d%%%% of the lines)')" '{ sub(/\[.*|:$/, "", $5); n[$5]++; t++ } END { for (k in n) if (n[k] > m) { m = n[k]; w = k }
+        # Kontener Podmana pisze pod własną nazwą, więc nazwy z pola CONTAINER_NAME liczą się razem (26.12.2026: 62% linii).
+        glosny=$({ journalctl -q -F CONTAINER_NAME; echo; journalctl --no-pager -q -o short; } 2>/dev/null |
+            LC_ALL=C awk -v linii="$(t '%%s (%%d%%%% of the lines)')" -v podman="$(t 'Podman containers')" '
+                !dziennik { if ($0 == "") dziennik = 1; else kontener[$0]; next }
+                { sub(/\[.*|:$/, "", $5); n[$5 in kontener ? podman : $5]++; t++ } END { for (k in n) if (n[k] > m) { m = n[k]; w = k }
                    if (t) printf linii, w, 100 * m / t }')
         uwaga_stanu Zdrowie "$(t 'the journal holds less than a week')${glosny:+, $(t 'the most is written by %s' "$glosny")}"
     fi
