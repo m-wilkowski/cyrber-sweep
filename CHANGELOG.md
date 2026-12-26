@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Krok 4 pokazuje, kiedy systemowi zabrakło pamięci i które programy zabiło jądro; brak pamięci z ostatniej doby daje uwagę, a przekroczony limit kontenera albo jednostki zwykłą linię.
+
 ## 0.4.12 (25.12.2026)
 
 - Uwaga o dzienniku krótszym niż tydzień wskazuje program, który zapisał najwięcej linii w całym dzienniku, a nie w ostatniej godzinie.

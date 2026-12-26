@@ -544,6 +544,30 @@ for (exe, kont), (n, t, dni) in sorted(grupy.items(), key=lambda x: -x[1][0]):
     return 0
 }
 
+# Gdy brakuje pamięci, jądro zabija najcięższy proces, a program znika bez słowa. Uwagę daje tylko brak
+# w całym systemie z ostatniej doby. „Memory cgroup out of memory” to limit kontenera albo jednostki, więc zwykła linia.
+kontrola_pamieci() {
+    echo "-- $(t 'Out of memory in 7 days:')"
+    local zabite ile ostatnio nazwy
+    zabite=$(journalctl -q --no-pager -t kernel --since -7d -o short-unix -g 'ut of memory: Killed process' 2>/dev/null |
+        sed -nE 's/^([0-9]+)[^ ]* .*(Memory cgroup o|O)ut of memory: Killed process [0-9]+ \((.*)\) total-vm.*/\1\t\2\t\3/p')
+    if [ -z "$zabite" ]; then echo "   $ZN_BRAK"; return 0; fi
+    # nazwy_zabitych ZNACZNIK: do pięciu nazw programów bez powtórzeń.
+    nazwy_zabitych() { awk -F'\t' -v z="$1" '$2 == z && !w[$3]++ && ++n <= 5 { printf "%s%s", (n > 1 ? ", " : ""), $3 }' <<<"$zabite"; }
+    ile=$(grep -c $'\tO\t' <<<"$zabite")
+    if [ "$ile" -gt 0 ]; then
+        ostatnio=$(awk -F'\t' '$2 == "O" { t = $1 } END { print t }' <<<"$zabite")
+        nazwy=$(nazwy_zabitych O)
+        if [ $(($(date +%s) - ostatnio)) -lt 86400 ]; then
+            uwaga_stanu Zdrowie "$(t 'the system ran out of memory, last %s, the kernel killed: %s' "$(date -d "@$ostatnio" "+$FORMAT_DNIA %H:%M")" "$nazwy")"
+        else
+            echo "   $ile× $(t 'in the whole system, last %s: %s' "$(date -d "@$ostatnio" "+$FORMAT_DNIA %H:%M")" "$nazwy")"
+        fi
+    fi
+    ile=$(grep -c 'Memory cgroup' <<<"$zabite")
+    [ "$ile" -eq 0 ] || echo "   $ile× $(t 'at the limit of a container or unit, not the system: %s' "$(nazwy_zabitych 'Memory cgroup o')")"
+}
+
 # Limit 500 MB (journald.conf) dzielą wszystkie procesy. 17.10.2026 sterownik myszy pisał 99% dziennika
 # użytkownika (DEBUG z hidpp) i historia skurczyła się do 3 dni, a sekcja Sieć czyta 7.
 kontrola_dziennika() {
@@ -587,6 +611,8 @@ kontrola_zdrowia() {
     kontrola_uslug
     echo
     kontrola_awarii
+    echo
+    kontrola_pamieci
     echo
     kontrola_dziennika
     echo

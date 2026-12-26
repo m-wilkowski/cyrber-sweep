@@ -92,8 +92,24 @@ nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date 
         *) printf "Dec 05 10:00:00 host %s: linia\n" "dockerd[1]" "dockerd[1]" "dockerd[2]" "dracut[1]" ;; esac; }; kontrola_dziennika')
 sprawdz "U16b sprawca z całego dziennika" '^uwaga\tZdrowie\t.*dockerd \(75%'
 
+# U16p. Zdrowie: systemowi zabrakło pamięci. 25.12.2026 o 23:02 jądro zabiło kartę Firefoksa, serwer
+# vibe i Javę w kontenerze, a raport o tym nie wspomniał. Limit pamięci kontenera to osobna, zwykła linia.
+oom() {  # oom SEKUND_TEMU TREŚĆ: wpis jądra w formacie short-unix
+    echo "$(( $(date +%s) - $1 )).123456 host kernel: $2" >>"$T/oom"
+}
+nowy; oom 7200 'Out of memory: Killed process 11 (Web Content) total-vm:1kB'; oom 7100 'Out of memory: Killed process 12 (java) total-vm:1kB'
+oom 7000 'Memory cgroup out of memory: Killed process 13 (node-22) total-vm:1kB'
+out=$(uruchom 'journalctl() { cat "$T/oom"; }; kontrola_pamieci')
+sprawdz "U16p brak pamięci w systemie" '^uwaga\tZdrowie\t.*zabrakło pamięci.*Web Content, java'
+grep -q '1× .*node-22' <<<"$out" && ! grep -q node-22 "$T/pods" && ok "U16p2 limit grupy bez uwagi" || zle "U16p2: $out"
+nowy; oom 200000 'Out of memory: Killed process 11 (java) total-vm:1kB'
+out=$(uruchom 'journalctl() { cat "$T/oom"; }; kontrola_pamieci')
+grep -q java <<<"$out" && [ ! -s "$T/pods" ] && ok "U16p3 dawny brak pamięci tylko na liście" || zle "U16p3: $out"
+nowy; out=$(uruchom 'journalctl() { :; }; kontrola_pamieci')
+grep -q 'Brak\.' <<<"$out" && [ ! -s "$T/pods" ] && ok "U16p4 bez braków pamięci" || zle "U16p4: $out"
+
 # U17. Zdrowie: mniej niż 10% miejsca na dysku (pozostałe sprawdzenia zdrowia wyłączone).
-nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
+nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_pamieci() { :; }; kontrola_dziennika() { :; }
     raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }
     df() { echo "Source Avail Size Mounted"; echo "/dev/nvme0n1p3 5000000000 100000000000 /"; }; kontrola_zdrowia')
 sprawdz "U17 mało miejsca na dysku" '^uwaga\tZdrowie\t.*/'
@@ -139,7 +155,7 @@ brak=$(grep -ohP 'wynik (uwaga|blad) .*" "" "\K[^"]+(?="$)' "$L"/*.sh | sort -u 
 # U29. Zdrowie: /tmp ponad 80% miejsca albo i-węzłów. 10.12.2026 katalogi pytest zajęły wszystkie
 # i-węzły tmpfs /tmp przy 5 GB wolnego miejsca i zablokowały sesje Claude Code.
 tmp() {  # tmp MIEJSCE% PLIKI%: atrapa df dla /tmp, pozostałe sprawdzenia zdrowia wyłączone
-    nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
+    nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_pamieci() { :; }; kontrola_dziennika() { :; }
         raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }
         df() { case "$*" in *ipcent*) echo "Uż% IUż%"; echo " '"$1"'% '"$2"'%" ;; *) echo "Source Avail Size Mounted"; echo "/dev/x 90 100 /" ;; esac; }
         kontrola_zdrowia')
