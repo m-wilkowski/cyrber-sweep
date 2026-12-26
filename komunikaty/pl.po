@@ -1089,6 +1089,17 @@ msgstr "pada regularnie: %s, szczegóły: coredumpctl info NAZWA"
 msgid "(crashes in a container concern the image, not the system; podman ps -a shows whether the container still exists)"
 msgstr "(awarie w kontenerze dotyczą obrazu, nie systemu; podman ps -a pokaże, czy kontener jeszcze istnieje)"
 
+msgid "Out of memory in 7 days:"
+msgstr "Brak pamięci z 7 dni:"
+
+msgid "the system ran out of memory, last %s, the kernel killed: %s"
+msgstr "systemowi zabrakło pamięci, ostatnio %s, jądro zabiło: %s"
+
+msgid "in the whole system, last %s: %s"
+msgstr "w całym systemie, ostatnio %s: %s"
+
+msgid "at the limit of a container or unit, not the system: %s"
+msgstr "na limicie kontenera albo jednostki, nie systemu: %s"
 msgid "Podman containers"
 msgstr "kontenery Podmana"
 
