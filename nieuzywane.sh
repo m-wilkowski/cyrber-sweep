@@ -234,12 +234,14 @@ WORKTREE_W_TOKU=0 WORKTREE_DO_SPRAWDZENIA=0
 raport_worktree() {
     # Worktree z otwartym PR/MR to zwykła praca w toku: na ekranie tylko ich liczba, lista w logu
     # (29.11.2026 55 takich linii zajmowało czwartą część przebiegu).
-    local wt rozmiar linia otwarte=0 lista serwer
+    local wt rozmiar rozmiary linia otwarte=0 lista serwer
     local -A bez_odpowiedzi=() ze_stanem=()
     lista=$(lista_worktree)
     [ -n "$lista" ] || { echo "-- $(t 'Git worktrees:') $(t none)"; return 0; }
     echo "-- $(t 'Git worktrees:')"
+    sprawdz_pliki_worktree $lista
     pobierz_listy_worktree $lista
+    rozmiary=$(printf '%s\0' $lista | xargs -0 -P6 -n1 du -sb 2>/dev/null)
     for wt in $lista; do
         [ -d "$wt" ] || continue
         stan_worktree "$wt"
@@ -248,7 +250,7 @@ raport_worktree() {
         else
             WORKTREE_W_TOKU=$((WORKTREE_W_TOKU + 1))
         fi
-        rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
+        rozmiar=$(awk -F'\t' -v w="$wt" '$2 == w { print $1 }' <<<"$rozmiary")
         linia=$(printf '   %s  %s (%s, %s)' "$(czytelnie "${rozmiar:-0}")" "${wt/#$HOME/\~}" "${WT_GALAZ:-$(t 'no branch')}" "$WT_OPIS")
         if [[ $WT_OPIS == *" open" ]]; then
             otwarte=$((otwarte + 1)); echo "$linia" | tylko_do_logu
@@ -260,6 +262,7 @@ raport_worktree() {
             echo "$linia"
         fi
     done
+    rm -rf "$WT_PLIKI"; WT_PLIKI=""
     for serwer in "${!bez_odpowiedzi[@]}"; do
         if [ "${ze_stanem[$serwer]:-0}" = "${bez_odpowiedzi[$serwer]}" ]; then
             echo "   $(t '%s on %s: the server does not respond (VPN?), MR state from the last connection in the log' "${bez_odpowiedzi[$serwer]}" "$serwer")"

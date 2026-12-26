@@ -2,6 +2,10 @@
 
 ## Nieopublikowane
 
+- Przebieg trwa krócej przy wielu worktree i kontenerach: stan i rozmiary worktree sweep sprawdza po sześć naraz, rozmiary Podmana i Dockera liczy w tle, a o wolumeny Dockera pyta raz zamiast osobno o każdy.
+- Zbędny worktree jest tuż przed usunięciem sprawdzany jeszcze raz, więc plik zapisany w trakcie kroku go chroni.
+- Gdy serwer lustrzany Fedory jest w tyle, sweep pobiera od nowa tylko metadane `updates`, a nie wszystkich repozytoriów.
+
 ## 0.4.12 (25.12.2026)
 
 - Uwaga o dzienniku krótszym niż tydzień wskazuje program, który zapisał najwięcej linii w całym dzienniku, a nie w ostatniej godzinie.

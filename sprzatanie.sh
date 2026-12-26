@@ -46,12 +46,12 @@ czysc_docker() {
         pokaz "   $(t 'docker is not running, skipping (a query would start it together with the containers)')"
         return 0
     fi
-    local granica v utworzony klucze sciezka bajty usuniete=0 zostaly=0
+    local wolumeny_lista granica v utworzony klucze sciezka bajty usuniete=0 zostaly=0
     granica=$(date -d "-$DOCKER_WOLUMEN_DNI days" +%s)
-    while IFS= read -r v; do
-        [[ $v =~ ^[0-9a-f]{64}$ ]] || continue
-        IFS=$'\t' read -r utworzony sciezka klucze < <(docker volume inspect \
-            -f '{{.CreatedAt}}{{"\t"}}{{.Mountpoint}}{{"\t"}}{{range $k, $w := .Labels}}{{$k}} {{end}}' "$v" 2>/dev/null)
+    # Jedno zapytanie o wszystkie: 456 wolumenów po kolei zajęło 26.12.2026 większość z 39 s kroku.
+    wolumeny_lista=$(docker volume ls -q -f dangling=true -f label=com.docker.volume.anonymous 2>/dev/null | grep -xE '[0-9a-f]{64}')
+    while IFS=$'\t' read -r v utworzony sciezka klucze; do
+        [ -n "$v" ] || continue
         [[ " $klucze " == *" com.docker.volume.anonymous "* ]] || continue
         [[ " $klucze " == *" com.docker.compose.project "* ]] && continue
         utworzony=$(date -d "$utworzony" +%s 2>/dev/null) || continue
@@ -65,7 +65,8 @@ czysc_docker() {
             usuniete=$((usuniete + 1))
             DOCKER_ZWOLNIONE=$((DOCKER_ZWOLNIONE + ${bajty:-0}))
         fi
-    done < <(docker volume ls -q -f dangling=true -f label=com.docker.volume.anonymous 2>/dev/null)
+    done < <([ -z "$wolumeny_lista" ] || docker volume inspect \
+        -f '{{.Name}}{{"\t"}}{{.CreatedAt}}{{"\t"}}{{.Mountpoint}}{{"\t"}}{{range $k, $w := .Labels}}{{$k}} {{end}}' $wolumeny_lista 2>/dev/null)
     local wolumeny cache
     if [ "$usuniete" -eq 0 ]; then wolumeny=$(t none)
     elif [ "${PLAN:-0}" -eq 1 ]; then wolumeny=$(t 'to remove %s (%s)' "$usuniete" "$(czytelnie "$DOCKER_ZWOLNIONE")")
@@ -183,6 +184,28 @@ lista_worktree() {
         done
     done
 }
+# sprawdz_pliki_worktree WORKTREE...: git status i pliki innego właściciela z góry do WT_PLIKI, po sześć
+# katalogów naraz (26.12.2026: 118 po kolei trwało przy zimnej pamięci ponad minutę).
+WT_PLIKI=""
+zmiany_worktree() { jako_wlasciciel git -C "$1" status --porcelain --ignored; }
+obce_pliki_worktree() { jako_wlasciciel find "$1" ! -uid "$(jako_wlasciciel id -u)" -print -quit 2>/dev/null; }
+sprawdz_pliki_worktree() {
+    local wt n=0
+    WT_PLIKI=$(mktemp -d -t sweep-wt.XXXXXX)
+    # Podpowłoka z tego samego powodu co w pobierz_listy_pr.
+    (for wt; do
+        { for f in zmiany_worktree obce_pliki_worktree; do
+            plik="$WT_PLIKI/$f${wt//\//%}"; $f "$wt" >"$plik" 2>/dev/null; echo $? >"$plik.kod"
+        done; } &
+        n=$((n + 1)); [ $((n % 6)) -ne 0 ] || wait
+    done; wait)
+}
+# z_gory FUNKCJA WORKTREE: wynik i kod z WT_PLIKI, a bez nich sprawdzenie na miejscu.
+z_gory() {
+    local plik="$WT_PLIKI/$1${2//\//%}"
+    if [ -z "$WT_PLIKI" ] || [ ! -e "$plik.kod" ]; then "$1" "$2"; return; fi
+    cat "$plik"; return "$(<"$plik.kod")"
+}
 stan_worktree() {
     local wt=$1 g=(jako_wlasciciel git -C "$1") zmiany
     WT_GALAZ=""; WT_SERWER=""
@@ -194,7 +217,7 @@ stan_worktree() {
     WT_GALAZ=$("${g[@]}" branch --show-current)
     # worktree remove --force kasuje też pliki ignorowane (.env, notatki), więc liczą się
     # jak zmiany, poza katalogami, które odtworzy build.
-    if ! zmiany=$("${g[@]}" status --porcelain --ignored); then
+    if ! zmiany=$(z_gory zmiany_worktree "$wt"); then
         WT_STAN=w_toku; WT_OPIS=$(t 'git status does not work, check by hand'); return
     fi
     zmiany=$(grep -vE '^!! (.*/)?(node_modules|target|\.venv|venv|__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|dist|build|\.next|project/project)/?$' <<<"$zmiany")
@@ -213,7 +236,7 @@ stan_worktree() {
     fi
     # Pliki innego właściciela (__pycache__ roota z kontenera): worktree remove skasowałby .git i padł
     # na nich, a pół katalogu bez .git zostałoby poza zasięgiem sweep.
-    if [ -n "$(jako_wlasciciel find "$wt" ! -uid "$(jako_wlasciciel id -u)" -print -quit 2>/dev/null)" ]; then
+    if [ -n "$(z_gory obce_pliki_worktree "$wt")" ]; then
         WT_STAN=zmiany; WT_OPIS=$(t 'files of another owner, e.g. root from a container'); return
     fi
     stan_galezi "$wt"
@@ -334,13 +357,18 @@ stan_galezi() {
 
 # Usuwa zbędne worktree, chyba że jakiś proces ma w nim katalog roboczy.
 czysc_worktree() {
-    local wt zajete ile=0 bajty=0 rozmiar lista="" wszystkie
+    local wt pliki zajete ile=0 bajty=0 rozmiar lista="" wszystkie
     zajete=$(for p in /proc/[0-9]*; do readlink "$p/cwd"; done 2>/dev/null | sort -u)
     wszystkie=$(lista_worktree)
+    sprawdz_pliki_worktree $wszystkie
     pobierz_listy_worktree $wszystkie
+    pliki=$WT_PLIKI
     for wt in $wszystkie; do
         [ -d "$wt" ] || continue
         stan_worktree "$wt"
+        [ "$WT_STAN" = zbedny ] || continue
+        # Od sprawdzenia z góry mogły dojść pliki, a usunięcia nie da się cofnąć, więc przed nim stan jest liczony od nowa.
+        WT_PLIKI=""; stan_worktree "$wt"; WT_PLIKI=$pliki
         [ "$WT_STAN" = zbedny ] || continue
         grep -q -e "^$wt\$" -e "^$wt/" <<<"$zajete" && continue
         rozmiar=$(du -sb "$wt" 2>/dev/null | cut -f1)
@@ -358,6 +386,7 @@ czysc_worktree() {
     done
     [ "$ile" -gt 0 ] && pozycja "✕" "worktree" "$(tn "$ile" '%d merged directory (%s)' '%d merged directories (%s)' "$ile" "$(czytelnie "$bajty")")"
     printf '%s' "$lista" | tylko_do_logu
+    rm -rf "$pliki"; WT_PLIKI=""
     WORKTREE_ZWOLNIONE=$bajty
     return 0
 }
