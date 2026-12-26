@@ -2,6 +2,10 @@
 
 ## Nieopublikowane
 
+- Odmowy SELinux, które dostaje zamknięty kontener przy devpts i kluczach sesji albo nft przy pliku z przekierowanym wynikiem, należą do znanych przypadków i nie dają uwagi.
+- Uwaga o krótkim dzienniku liczy kontenery Podmana razem, zamiast wskazywać program, który pisze mniej od nich.
+- Awarie skryptów z `~/.cache` zostają na liście kroku 4, ale nie dają uwagi „pada regularnie”.
+
 ## 0.4.12 (25.12.2026)
 
 - Uwaga o dzienniku krótszym niż tydzień wskazuje program, który zapisał najwięcej linii w całym dzienniku, a nie w ostatniej godzinie.

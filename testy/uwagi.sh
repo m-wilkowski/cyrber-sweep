@@ -92,6 +92,14 @@ nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date 
         *) printf "Dec 05 10:00:00 host %s: linia\n" "dockerd[1]" "dockerd[1]" "dockerd[2]" "dracut[1]" ;; esac; }; kontrola_dziennika')
 sprawdz "U16b sprawca z całego dziennika" '^uwaga\tZdrowie\t.*dockerd \(75%'
 
+# U16c. Każdy kontener Podmana pisze pod własną nazwą, więc osobno żaden nie wygląda na sprawcę: 26.12.2026
+# uwaga wskazała kernel (12%), choć 62% linii napisały kontenery.
+nowy; out=$(uruchom 'journalctl() { case "$*" in *short-unix*) echo "$(( $(date +%s) - 2 * 86400 )).0 host a: b" ;;
+        *--disk-usage*) echo "Archived and active journals take up 10.0M in the file system." ;;
+        *CONTAINER_NAME*) printf "%s\n" baza-1 baza-2 baza-3 ;;
+        *) printf "Dec 05 10:00:00 host %s: linia\n" kernel kernel "baza-1[1]" "baza-2[2]" "baza-3[3]" ;; esac; }; kontrola_dziennika')
+sprawdz "U16c kontenery Podmana razem" '^uwaga\tZdrowie\t.*kontenery Podmana \(60%'
+
 # U17. Zdrowie: mniej niż 10% miejsca na dysku (pozostałe sprawdzenia zdrowia wyłączone).
 nowy; out=$(uruchom 'kontrola_restartu() { :; }; kontrola_uslug() { :; }; kontrola_awarii() { :; }; kontrola_dziennika() { :; }
     raport_dyskow() { :; }; raport_kontenerow() { :; }; kontrola_pakietow() { :; }
