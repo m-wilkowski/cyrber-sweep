@@ -201,7 +201,9 @@ swieze_metadane_dnf() {
             [ "$proba" -eq 3 ] && pozycja "✓" "$(t 'Fedora metadata')" "$(t 'current from the Fedora main server, the mirror was behind')"
             return 0
         fi
-        sudo dnf clean metadata -q >/dev/null 2>&1
+        # Tylko updates: `dnf clean metadata` kasuje też resztę repozytoriów, a ich ponowne pobranie trwało
+        # 49 s (26.12.2026). Pobrane pakiety zostają.
+        sudo find /var/cache/libdnf5 -mindepth 2 -path '/var/cache/libdnf5/updates-*' ! -path '*/packages*' -delete >/dev/null 2>&1
     done
     blad "$(t 'updates repository metadata older than the current Fedora release after 3 attempts; updates may be incomplete')"
 }

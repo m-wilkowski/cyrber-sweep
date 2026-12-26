@@ -18,6 +18,26 @@ zglos_uwagi() {
     done
 }
 
+# zmierz_kontenery NARZĘDZIE: liczy rozmiary w tle (podman system df mierzy każdy wolumen, 26.12.2026 z dockerem
+# 103 s), a raport_kontenerow czeka na gotowy plik. Zamknięte wyjście i deskryptor blokady: do_logu czeka
+# na koniec wyjścia, a blokada ma zniknąć razem z przebiegiem.
+KONTENERY_POMIAR=""
+rozmiary_kontenerow() { jako_wlasciciel "$1" system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null; }
+zmierz_kontenery() {
+    command -v "$1" >/dev/null || return 0
+    [ -n "$KONTENERY_POMIAR" ] || KONTENERY_POMIAR=$(mktemp -d -t sweep-kontenery.XXXXXX)
+    [ ! -e "$KONTENERY_POMIAR/$1.czesc" ] || return 0
+    : >"$KONTENERY_POMIAR/$1.czesc"
+    # Podpowłoka, bo do_logu potrzebuje niezmienionego $!.
+    ( { rozmiary_kontenerow "$1" >"$KONTENERY_POMIAR/$1.czesc"; : >"$KONTENERY_POMIAR/$1.gotowe"; } & ) >/dev/null 2>&1 9<&-
+}
+# zmierzone_kontenery NARZĘDZIE: wynik z tła, a bez niego pomiar na miejscu.
+zmierzone_kontenery() {
+    [ -n "$KONTENERY_POMIAR" ] && [ -e "$KONTENERY_POMIAR/$1.czesc" ] || { rozmiary_kontenerow "$1"; return; }
+    until [ -e "$KONTENERY_POMIAR/$1.gotowe" ]; do sleep 0.2; done
+    cat "$KONTENERY_POMIAR/$1.czesc"
+}
+
 # Tylko raport: Docker i Podman trzymają obrazy projektów, więc nic tu nie kasujemy.
 raport_kontenerow() {
     local narzedzie
@@ -31,7 +51,7 @@ raport_kontenerow() {
         fi
         # Jedna linia po polsku zamiast „Images: 1.489GB, do odzyskania 499.3MB (34%)”.
         # Pod pkexec podman bez jako_wlasciciel liczył magazyn roota („obrazy 0 B”, 28.11.2026).
-        jako_wlasciciel "$narzedzie" system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null | awk -F'|' -v n="$narzedzie" \
+        zmierzone_kontenery "$narzedzie" | awk -F'|' -v n="$narzedzie" \
             -v przecinek="$PRZECINEK" -v obrazy="$(t images)" -v kontenery="$(t containers)" -v wolumeny="$(t volumes)" \
             -v cache="$(t 'build cache')" -v odzysk="$(t reclaimable)" '
             function pl(s) { sub(/ *\(.*/, "", s); gsub(/\./, przecinek, s); sub(/[kKMGT]?B$/, " &", s); return s }
@@ -685,6 +705,8 @@ kontrola_zaleznosci() {
 
 stan_systemu() {
     local t CZASY=()
+    zmierz_kontenery podman
+    systemctl is-active -q docker.service && zmierz_kontenery docker
     blok "$(t 'Security and backups')"
     kontrola_bezpieczenstwa
     blok "$(t 'System health')"

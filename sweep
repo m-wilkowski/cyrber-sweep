@@ -207,6 +207,7 @@ zakoncz() {
     fi
     kill "$KEEP" 2>/dev/null
     rm -f "$PODSUMOWANIE"
+    [ -z "$KONTENERY_POMIAR" ] || rm -rf "$KONTENERY_POMIAR"
     zakoncz_log
 }
 trap zakoncz EXIT
@@ -228,6 +229,7 @@ if [ "$TYLKO_STAN" -eq 0 ]; then
     if pominiety system; then echo "   $(t 'Skipped (--skip).')"; wynik info System "$(t 'skipped (--skip)')"; else aktualizuj_system; fi
     krok "2/6 $(t Tools)" "$(t 'tools from plugins, uv, npm, cargo, pip, binaries from GitHub')"
     if pominiety narzedzia; then echo "   $(t 'Skipped (--skip).')"; wynik info Narzędzia "$(t 'skipped (--skip)')"; else krok_narzedzi; fi
+    [ "$PLAN" -eq 1 ] || zmierz_kontenery podman
     krok "3/6 $(t Cleanup)" "$(t 'unneeded packages, journal, cache, old versions and leftovers (hygiene)')"
     if pominiety sprzatanie; then echo "   $(t 'Skipped (--skip).')"; wynik info Sprzątanie "$(t 'skipped (--skip)')"
     elif [ "$BATERIA_STOP" -eq 1 ]; then echo "   $(t 'Skipped: battery below %s%% without a charger.' "$BATERIA_MIN")"

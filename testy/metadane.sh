@@ -31,4 +31,11 @@ sudo() { [[ $* == *makecache*baseurl=https://dl.fedoraproject.org/* ]] && echo '
 curl() { printf '<hash type="sha256">%s</hash>\n' "$akt"; }
 swieze_metadane_dnf >"$S/w3"
 if ! grep -q BLAD "$S/w3" && grep -q 'pozycja: ✓' "$S/w3" && [[ ${DNF_ZRODLO[*]} == *updates.metalink=* ]]; then echo "OK 3"; else echo "FAIL 3: trzecia próba bez serwera głównego"; cat "$S/w3"; wynik=1; fi
+
+# 4. Zaległe są tylko metadane updates, więc drugie podejście nie pobiera od nowa pozostałych repozytoriów
+#    (26.12.2026: `dnf clean metadata` skasował też repo fedora i drugie makecache trwało 49 s).
+echo stare >"$S/updates-0a/repodata/repomd.xml"; DNF_ZRODLO=(); : >"$S/sudo"
+sudo() { echo "$*" >>"$S/sudo"; [[ $* == *baseurl=* ]] && echo '<repomd/>' >"$S/updates-0a/repodata/repomd.xml"; :; }
+swieze_metadane_dnf >/dev/null
+if ! grep -q 'dnf clean' "$S/sudo" && [ "$(grep -c 'find .*updates-.*-delete' "$S/sudo")" = 2 ]; then echo "OK 4"; else echo "FAIL 4: czyszczenie wszystkich repozytoriów"; cat "$S/sudo"; wynik=1; fi
 exit $wynik
