@@ -150,6 +150,38 @@ out=$(bash -c "$zaladuj; gh() { sleep 1; printf 'open\tzadanie\tx\t#%s\n' \"\${P
 czas=$(( (${EPOCHREALTIME//[.,]/} - od) / 1000 ))
 [ "$out" = $'#1 open\n#2 open\n#3 open\n#4 open' ] && [ "$czas" -lt 3000 ] && ok "4n worktree: listy PR kilku repo równolegle" || zle "4n worktree ($czas ms): $out"
 
+# 4o. git status kilku worktree idzie równolegle (26.12.2026: 118 katalogów, krok 3 trwał 134 s). Atrapa
+#     zapisuje początek i koniec, więc przy równoległych drugi początek wyprzedza pierwszy koniec.
+bash -c "$zaladuj; gh() { printf 'open\tzadanie\tx\t#1\n'; }
+    git() { [[ \$* == *' status '* ]] || { command git \"\$@\"; return; }; echo start >>'$T/kolejnosc'; sleep 1; command git \"\$@\"; echo koniec >>'$T/kolejnosc'; }
+    lista_worktree() { printf '%s\\n' $T/wt-{1..4}; }; czysc_worktree" >/dev/null 2>&1
+[ "$(head -2 "$T/kolejnosc" | paste -sd' ')" = "start start" ] && [ "$(grep -c start "$T/kolejnosc")" = 4 ] && [ -d "$T/wt-1" ] &&
+    ok "4o worktree: git status równolegle" || zle "4o worktree: $(paste -sd' ' "$T/kolejnosc")"
+
+# 4p. Stan zebrany z góry starzeje się w trakcie kroku, więc przed usunięciem katalog jest sprawdzany
+#     jeszcze raz: plik zapisany po pierwszym sprawdzeniu zostaje. Bez niego ten sam worktree znika.
+for plik in nowy.txt ""; do
+    nowy; git init -q "$T/repo"; git -C "$T/repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m a
+    git -C "$T/repo" remote add origin https://github.com/grupa/repo.git; git -C "$T/repo" worktree add -q -b zadanie "$T/wt" 2>/dev/null
+    glowa=$(git -C "$T/wt" rev-parse HEAD)
+    out=$(bash -c "$zaladuj; gh() { [ -z '$plik' ] || echo praca >'$T/wt/$plik'; printf 'merged\tzadanie\t%s\t#8\n' $glowa; }
+        lista_worktree() { echo '$T/wt'; }; czysc_worktree" 2>&1)
+    if [ -n "$plik" ]; then [ -f "$T/wt/$plik" ] && ok "4p worktree: świeża zmiana chroni katalog" || zle "4p worktree: świeży plik usunięty: $out"
+    else [ ! -e "$T/wt" ] && ok "4p2 worktree: scalony usunięty" || zle "4p2 worktree: $out"; fi
+done
+
+# 4r. Wolumeny Dockera: jedno zapytanie o wszystkie (26.12.2026: 456 zapytań po kolei, krok trwał 39 s).
+#     Usuwany jest tylko stary i anonimowy, młody i wolumen compose zostają.
+nowy; w() { printf "$1%.0s" {1..64}; }; stary=$(w a) mlody=$(w b) compose=$(w c)
+out=$(bash -c "$zaladuj; systemctl() { :; }; docker() { echo \"\$*\" >>'$T/docker'; case \"\$1 \$2\" in
+    'volume ls') printf '%s\n' $stary $mlody $compose nazwany ;;
+    'volume inspect') local v; for v in \"\${@:5}\"; do case \$v in
+        $stary) printf '%s\t2026-01-01T00:00:00Z\t/x\tcom.docker.volume.anonymous \n' \$v ;;
+        $mlody) printf '%s\t%s\t/x\tcom.docker.volume.anonymous \n' \$v \$(date -Is) ;;
+        $compose) printf '%s\t2026-01-01T00:00:00Z\t/x\tcom.docker.volume.anonymous com.docker.compose.project \n' \$v ;; esac; done ;; esac; }; czysc_docker" 2>&1)
+[ "$(grep -c 'volume inspect' "$T/docker")" = 1 ] && [ "$(grep 'volume rm' "$T/docker")" = "volume rm $stary" ] &&
+    ok "4r docker: wolumeny jednym zapytaniem" || zle "4r docker: $(cut -c1-60 "$T/docker") $out"
+
 # 5. Token GitHuba nie trafia do procesów potomnych.
 nowy; out=$(bash -c "$zaladuj; bash -c 'echo \${GITHUB_TOKEN:+jest}'")
 [ -z "$out" ] && ok "5 token: dzieci go nie widzą" || zle "5 token: proces potomny widzi GITHUB_TOKEN"

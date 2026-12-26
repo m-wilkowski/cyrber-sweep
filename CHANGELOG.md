@@ -5,6 +5,9 @@
 - Odmowy SELinux, które dostaje zamknięty kontener przy devpts i kluczach sesji albo nft przy pliku z przekierowanym wynikiem, należą do znanych przypadków i nie dają uwagi.
 - Uwaga o krótkim dzienniku liczy kontenery Podmana razem, zamiast wskazywać program, który pisze mniej od nich.
 - Awarie skryptów z `~/.cache` zostają na liście kroku 4, ale nie dają uwagi „pada regularnie”.
+- Przebieg trwa krócej przy wielu worktree i kontenerach: stan i rozmiary worktree sweep sprawdza po sześć naraz, rozmiary Podmana i Dockera liczy w tle, a o wolumeny Dockera pyta raz zamiast osobno o każdy.
+- Zbędny worktree jest tuż przed usunięciem sprawdzany jeszcze raz, więc plik zapisany w trakcie kroku go chroni.
+- Gdy serwer lustrzany Fedory jest w tyle, sweep pobiera od nowa tylko metadane `updates`, a nie wszystkich repozytoriów.
 
 ## 0.4.12 (25.12.2026)
 

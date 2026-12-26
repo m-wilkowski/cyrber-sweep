@@ -208,4 +208,11 @@ out=$(HOME=$T/dom uruchom 'for f in zapisz_uzycie raport_aplikacji raport_danych
 grep -qE '^-- Czas kroku: .*worktree 0,[3-9] s, pamięć podręczna 0,[0-9] s$' "$T/log" && ! grep -q 'Czas kroku' <<<"$out" &&
     ok "W31 czasy części kroku 5 w logu" || zle "W31: $(grep 'Czas kroku' "$T/log") | $out"
 
+# W40. Rozmiary Podmana liczą się w tle, a krok 4 czyta gotowy wynik (26.12.2026: 103 s czekania w kroku 4).
+nowy; od=${EPOCHREALTIME//[.,]/}
+out=$(uruchom 'podman() { echo x >>"$T/podman"; sleep 1; echo "Images|1.5GB|0B (0%)"; }; command() { [ "$2" = podman ] || builtin command "$@"; }
+    zmierz_kontenery podman; echo "PO=$(( (${EPOCHREALTIME//[.,]/} - '"$od"') / 1000 ))"; sleep 0.3; [ -s "$T/podman" ] && echo W_TLE; docker() { :; }; systemctl() { return 1; }; do_logu raport_kontenerow')
+[ "$(sed -n 's/^PO=//p' <<<"$out")" -lt 900 ] && grep -q W_TLE <<<"$out" && grep -q 'podman: obrazy 1,5 GB' <<<"$out" && [ "$(wc -l <"$T/podman")" = 1 ] &&
+    ok "W40 rozmiary kontenerów w tle" || zle "W40: $out"
+
 rm -rf "$S"/t.*; exit $wynik
