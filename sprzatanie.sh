@@ -443,7 +443,7 @@ sprzatanie() {
     if [ "${PLAN:-0}" -eq 1 ]; then
         # dnf przerywa transakcję kodem 1 i sam podaje zwalniane miejsce.
         sudo dnf autoremove --assumeno
-    elif ! sudo dnf autoremove "${TAK[@]}"; then
+    elif ! sudo_z_pytaniem dnf autoremove "${TAK[@]}"; then
         blad "dnf autoremove"
     elif [ "$(ostatnia_transakcja_dnf)" != "$transakcja" ]; then
         zmiany=$(dnf history info "$(ostatnia_transakcja_dnf)" 2>/dev/null | awk '$1 == "Remove" {print "      " $2}')

@@ -298,4 +298,25 @@ nowy; mkdir "$T/bin"; printf '#!/bin/bash\ncat >/dev/null\necho "{\\"loggedIn\\"
 out=$(L=$L PATH="$T/bin:$PATH" python3 -I -c 'import pty, sys; pty.spawn(sys.argv[1:])' bash -c "$(declare -f uruchom); uruchom 'ANALIZA_AI=claude; timeout() { shift; command timeout 3 \"\$@\"; }; kontrola_logowania_ai'")
 [ ! -s "$T/pods" ] && ok "U35e zalogowany w terminalu bez uwagi" || zle "U35e: $out | $(cat "$T/pods")"
 
+# U36. dnf czeka na odpowiedź (28.12.2026: 3879 s przy pytaniu [y/N], a raport podał „dnf 4059,7 s” i 78 min przebiegu).
+# Czekanie nie wchodzi do czasu kroku ani przebiegu, a po progu przychodzi jeden dymek. Program w teście
+# stoi 4 s w odczycie wejścia; prctl pozwala go podejrzeć także tam, gdzie Yama ogranicza ptrace (CI).
+nowy; cat >"$T/pytanie.py" <<'PY'
+import ctypes, os, sys
+ctypes.CDLL(None).prctl(0x59616d61, ctypes.c_ulong(-1), 0, 0, 0)
+print("pytanie [y/N]", flush=True); print("ostrzeżenie", file=sys.stderr, flush=True)
+print("odpowiedź", os.read(0, 9).decode().strip()); sys.exit(7)
+PY
+out=$( { sleep 4; echo y; } | uruchom 'sudo() { [ "$1" = -n ] && shift; "$@"; }; notify-send() { echo dymek >>"$T/dymki"; }; PROG_CZEKANIA=2; CZASY=()
+    KROK_START=$EPOCHREALTIME; KROK_NAZWA=System; start=$EPOCHREALTIME
+    sudo_z_pytaniem python3 "$T/pytanie.py"; echo "kod $?"; odmierz dnf "$start"; echo "${CZASY[*]}"; echo "przebieg $SECONDS s"; zakoncz_krok')
+grep -q 'odpowiedź y' <<<"$out" && grep -q ostrzeżenie <<<"$out" && grep -qx 'kod 7' <<<"$out" && ok "U36a pytanie, odpowiedź i kod bez zmian" || zle "U36a: $out"
+grep -qE '^dnf [01],[0-9] s czekanie na odpowiedź [345] s$' <<<"$out" && ok "U36b czekanie osobno od czasu dnf" || zle "U36b: $out"
+grep -qE '^przebieg [012] s$' <<<"$out" && grep -qE '⏱ System: [01],' "$T/log" && ok "U36c czas kroku i przebiegu bez czekania" || zle "U36c: $out | $(cat "$T/log")"
+[ "$(grep -c dymek "$T/dymki" 2>/dev/null)" = 1 ] && ok "U36d jeden dymek po progu" || zle "U36d: $(cat "$T/dymki" 2>&1)"
+nowy; out=$(uruchom 'sudo() { [ "$1" = -n ] && shift; "$@"; }; CZASY=(); sudo_z_pytaniem true; odmierz dnf "$EPOCHREALTIME"; echo "${CZASY[*]}"')
+grep -qx 'dnf 0,0 s' <<<"$out" && ok "U36e bez pytania nic o czekaniu" || zle "U36e: $out"
+# U36f. Każde polecenie dnf, które może zapytać, idzie przez sudo_z_pytaniem.
+[ -z "$(grep -nE '(^|[^_])sudo dnf (upgrade|autoremove)' "$L/system.sh" "$L/sprzatanie.sh" | grep -v assumeno)" ] && ok "U36f pytania dnf mierzone" || zle "U36f dnf pyta poza pomiarem"
+
 rm -rf "$S"/t.*; exit $wynik

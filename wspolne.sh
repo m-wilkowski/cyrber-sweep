@@ -192,7 +192,42 @@ czytelnie() {
 # 06.10.2026 krok 5 trwał 69 s zamiast 21 s i log nie mówił, które sprawdzenie zwlekało.
 odmierz() {
     local teraz=${EPOCHREALTIME//[.,]/} od=${2//[.,]/}
+    od=$((od + CZEKANIE * 1000000))
     CZASY+=("$1 $(( (teraz - od) / 1000000 ))$PRZECINEK$(( (teraz - od) / 100000 % 10 )) s")
+    [ "$CZEKANIE" -eq 0 ] || CZASY+=("$(t 'waiting for an answer') $CZEKANIE s")
+    CZEKANIE=0
+}
+
+# sudo_z_pytaniem POLECENIE...: sudo na terminalu, z pomiarem czekania na odpowiedź. 28.12.2026 dnf stał 65 min
+# na pytaniu [y/N], a raport podał „dnf 4059,7 s”. Pytanie widać z jądra: ostatni proces potomny stoi w read
+# (numer 0 na x86_64, 63 na aarch64) z deskryptora 0. Procesy roota podejrzy tylko root, więc strażnik ma własne
+# sudo; podwójny fork wyłącza go z drzewa, które sprawdza.
+CZEKANIE=0 PROG_CZEKANIA=60
+sudo_z_pytaniem() {
+    local ile kod straznik='while [ -d "/proc/$1" ]; do
+            p=$1; while n=; read -r n _ <"/proc/$p/task/$p/children"; [ -n "$n" ]; do p=$n; done
+            read -r nr fd _ <"/proc/$p/syscall" && [[ "$nr $fd" =~ ^(0|63)\ 0x0$ ]] && echo czeka
+            sleep 1
+        done'
+    {
+        ile=$(powloka=$BASHPID
+            ( sudo -n bash -c "$straznik" _ "$powloka" </dev/null 2>/dev/null 3>&- | licz_czekanie "$1" & )
+            sudo "$@" >&3)
+        kod=$?
+    } 3>&1
+    CZEKANIE=$ile SECONDS=$((SECONDS - ile))
+    [ -z "$KROK_START" ] || KROK_START=$((${KROK_START%%[.,]*} + ile)).${KROK_START##*[.,]}
+    return "$kod"
+}
+licz_czekanie() {
+    local linia ile=0
+    while read -r linia; do
+        if [ "$linia" = czeka ] && [ $((++ile)) -eq "$PROG_CZEKANIA" ] && command -v notify-send >/dev/null; then
+            notify-send -a Sweep -i cyrber-sweep -h string:desktop-entry:cyrber-sweep \
+                "$(t 'Sweep is waiting for an answer')" "$(t '%s asks a question in the terminal' "$1")" >/dev/null
+        fi
+    done
+    echo "$ile"
 }
 
 # Konto właściciela: przy `--stan` przez pkexec skrypt działa jako root, a usługi użytkownika,
