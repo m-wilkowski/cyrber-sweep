@@ -3,6 +3,9 @@
 ## Nieopublikowane
 
 - Czekanie dnf na odpowiedź w terminalu nie wchodzi do czasu kroku ani przebiegu, krok podaje je osobno, a po minucie przychodzi powiadomienie.
+- Usługa użytkownika uruchomiona przez `systemd-run` i zatrzymana poleceniem stop nie daje uwagi, nawet gdy zakończyła się błędem.
+- Odmowa SELinux dla `pasta` przy pliku w `~/.cache`, do którego powłoka przekierowała wynik, należy do znanych przypadków.
+- Uwaga o krótkim dzienniku ma poprawną odmianę przy kontenerach Podmana.
 
 ## 0.4.13 (26.12.2026)
 
