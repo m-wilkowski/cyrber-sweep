@@ -1059,6 +1059,8 @@ msgstr "z błędem"
 msgid "failed at %s and has not succeeded since"
 msgstr "padła o %s i od tamtej pory nie przeszła"
 
+msgid "%s: started with systemd-run and stopped, nothing to do"
+msgstr "%s: uruchomiona przez systemd-run i zatrzymana, nic do zrobienia"
 msgid "the service is gone, enough to run:"
 msgstr "usługi już nie ma, wystarczy:"
 
@@ -1113,7 +1115,7 @@ msgid "the journal holds less than a week"
 msgstr "dziennik mieści mniej niż tydzień"
 
 msgid "the most is written by %s"
-msgstr "najwięcej pisze %s"
+msgstr "najwięcej wpisów: %s"
 
 msgid ".rpmnew and .rpmsave files in /etc (new configuration from a package, compare by hand):"
 msgstr "Pliki .rpmnew i .rpmsave w /etc (nowa konfiguracja od pakietu, porównaj ręcznie):"

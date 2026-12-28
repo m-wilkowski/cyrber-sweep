@@ -333,14 +333,14 @@ kontrola_selinux() {
     # a katalogu /dev/accel z NPU AMD (accelerator_device_t) polityka Fedory 45 nie przewiduje
     # dla nikogo (05.12.2026 Claude Code i ls, 06.12.2026 udev, lvm, restorecon).
     # Siódmy: zamknięty kontener (container_t) próbuje zamontować devpts i czyta klucze sesji, z której wystartował.
-    # Ósmy: nft dopisuje wynik do pliku w ~/.cache, do którego powłoka przekierowała wyjście (oba 26.12.2026).
+    # Ósmy: nft i pasta piszą do pliku w ~/.cache, do którego powłoka przekierowała wyjście (26 i 28.12.2026).
     # Klasa obiektu zawęża wyjątek: ten sam kontener przy procesie albo pliku hosta nadal daje uwagę.
     local inne
     inne=$(awk '!($2 == "snapperd" || $3 == "container_init_t" || $4 == "container_init_t" ||
                   ($3 == "container_runtime_t" && $4 == "unconfined_t") ||
                   ($4 == "pasta_t" && ($3 == "unconfined_t" || $3 == "home_bin_t" || $3 == "gconf_home_t")) ||
                   ($4 == "container_t" && ($3 " " $5 == "devpts_t filesystem" || $3 " " $5 == "spc_t key")) ||
-                  ($2 == "nft" && $4 == "iptables_t" && $3 " " $5 == "cache_home_t file") ||
+                  (($2 == "nft" && $4 == "iptables_t" || $4 == "pasta_t") && $3 " " $5 == "cache_home_t file") ||
                   $3 == "device_t" || $3 == "accelerator_device_t")' <<<"$odmowy")
     # Same znane przypadki: jedna linia, lista do logu (29.11.2026 pięć linii objaśnień co przebieg).
     if [ -z "$inne" ]; then
@@ -487,10 +487,26 @@ for (j, uz), (wynik, kiedy) in sorted(ostatni.items()):
     if wynik == "failed" and re.fullmatch(r"[-A-Za-z0-9:_.@]+\.(service|socket|timer|mount|path|target|scope|slice)", j or ""):
         print(j, time.strftime("%H:%M", time.localtime(kiedy)), "journalctl --user -u" if uz else "journalctl -u")' \
         | grep -vFf <(awk '{print $1 " "}' <<<"$systemowe$uzytkownika" | grep -v '^ $'))
-    if [ -z "$systemowe$uzytkownika$z_dziennika" ]; then
+    # Usługa z systemd-run zatrzymana poleceniem stop to skończona próba, nawet gdy wyszła z kodem 1
+    # (28.12.2026 vigilia-gui.service). „Stopping” w dzienniku tego uruchomienia odróżnia ją od awarii.
+    local wlasciwosci uruchomienie zatrzymane="" pozostale="" linia
+    while read -r linia; do
+        wlasciwosci=$(systemctl_uz show -p Transient -p InvocationID "${linia%% *}" 2>/dev/null)
+        uruchomienie=$(sed -n 's/^InvocationID=//p' <<<"$wlasciwosci")
+        if [ -n "$uruchomienie" ] && grep -qx 'Transient=yes' <<<"$wlasciwosci" &&
+            journalctl -b -q --no-pager MESSAGE_ID=de5b426a63be47a7b6ac3eaac82e2f6f JOB_TYPE=stop _COMM=systemd \
+                USER_INVOCATION_ID="$uruchomienie" 2>/dev/null | grep -q .; then
+            zatrzymane+="   $(t '%s: started with systemd-run and stopped, nothing to do' "${linia%% *}")"$'\n'
+        else
+            pozostale+="$linia"$'\n'
+        fi
+    done < <(grep . <<<"$uzytkownika")
+    uzytkownika=${pozostale%$'\n'}
+    if [ -z "$systemowe$uzytkownika$z_dziennika$zatrzymane" ]; then
         echo "   $ZN_BRAK"
         return 0
     fi
+    printf '%s' "$zatrzymane"
     # Jednostka użytkownika potrzebuje poleceń z --user.
     local opis='NF { j = $1; o = ""; for (i = 5; i <= NF; i++) o = o " " $i
         printf "   %s %s %s (%s)%s\n", uwaga, j, z_bledem, ($2 == "not-found" ? nie_ma " " reset " " j : dziennik " " j), (o != " " j && o != "" ? ":" o : "") }'

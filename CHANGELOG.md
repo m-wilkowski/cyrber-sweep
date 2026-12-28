@@ -2,6 +2,10 @@
 
 ## Nieopublikowane
 
+- Usługa użytkownika uruchomiona przez `systemd-run` i zatrzymana poleceniem stop nie daje uwagi, nawet gdy zakończyła się błędem.
+- Odmowa SELinux dla `pasta` przy pliku w `~/.cache`, do którego powłoka przekierowała wynik, należy do znanych przypadków.
+- Uwaga o krótkim dzienniku ma poprawną odmianę przy kontenerach Podmana.
+
 ## 0.4.13 (26.12.2026)
 
 - Krok 4 pokazuje, kiedy systemowi zabrakło pamięci i które programy zabiło jądro; brak pamięci z ostatniej doby daje uwagę, a przekroczony limit kontenera albo jednostki zwykłą linię.
