@@ -313,9 +313,9 @@ nowy; out=$(PATH="$S/bin29:$PATH" uruchom 'firewall-cmd() { echo running; }; kon
 #     innej klasie obiektu nadal daje uwagę.
 avc30='getenforce() { echo Enforcing; }; journalctl() { local w; for w in "${ODMOWY[@]}"; do set -- $w
     echo "audit: avc:  denied { x } comm=\"$1\" scontext=u:r:$2:s0:c1,c2 tcontext=u:object_r:$3:s0 tclass=$4 permissive=0"; done; }; kontrola_selinux'
-nowy; out=$(uruchom "ODMOWY=('clickhouse-serv container_t devpts_t filesystem' 'ssh container_t spc_t key' 'nft iptables_t cache_home_t file'); $avc30")
-! grep -q UWAGA <<<"$out" && ok "30a odmowy kontenera i nft bez uwagi" || zle "30a: $out"
-for w in 'x container_t spc_t process' 'x container_t devpts_t chr_file' 'x container_t user_home_t file' 'iptables iptables_t cache_home_t file'; do
+nowy; out=$(uruchom "ODMOWY=('clickhouse-serv container_t devpts_t filesystem' 'ssh container_t spc_t key' 'nft iptables_t cache_home_t file' 'pasta pasta_t cache_home_t file'); $avc30")
+! grep -q UWAGA <<<"$out" && ok "30a odmowy kontenera, nft i pasty bez uwagi" || zle "30a: $out"
+for w in 'x container_t spc_t process' 'x container_t devpts_t chr_file' 'x container_t user_home_t file' 'iptables iptables_t cache_home_t file' 'pasta pasta_t cache_home_t dir'; do
     nowy; out=$(uruchom "ODMOWY=('$w'); $avc30")
     grep -q UWAGA <<<"$out" && ok "30b uwaga: $w" || zle "30b $w: $out"
 done
@@ -325,5 +325,17 @@ done
 nowy; mkdir -p "$T/.cache/robocze"; : >"$T/.cache/robocze/proba.py"; zrzuty "/usr/bin/python3 $T/.cache/robocze/proba.py"
 out=$(HOME=$T uruchom 'journalctl() { cat "$T/zrzuty.json"; }; kontrola_awarii')
 grep -q '3× /usr/bin/python3 .*proba.py (skrypt tymczasowy' <<<"$out" && ! grep -q 'pada regularnie' <<<"$out" && ok "31 skrypt z ~/.cache bez uwagi" || zle "31: $out"
+
+# 32. Usługa z systemd-run zatrzymana poleceniem stop to skończona próba (28.12.2026 vigilia-gui.service, demo
+#     zatrzymane po dwóch minutach, kod 1). Bez polecenia stop w tym uruchomieniu albo z pliku jednostki daje uwagę.
+usluga32='systemctl() { :; }; systemctl_uz() { case $1 in --failed) echo "demo.service loaded failed failed Demo" ;;
+        show) printf "Transient=%s\nInvocationID=abc\n" "$DORAZNA" ;; esac; }
+    journalctl() { [[ "$*" == *USER_INVOCATION_ID=abc* && "$*" == *JOB_TYPE=stop* ]] && echo "$STOP"; }; kontrola_uslug'
+nowy; out=$(uruchom "DORAZNA=yes STOP='Stopping demo.service'; $usluga32")
+! grep -q UWAGA <<<"$out" && grep -q 'demo.service' <<<"$out" && ok "32a zatrzymana usługa z systemd-run bez uwagi" || zle "32a: $out"
+nowy; uruchom "DORAZNA=yes STOP=; $usluga32" >/dev/null
+w_pods '^uwaga\tZdrowie\t.*demo\.service' && ok "32b usługa z systemd-run padła sama" || zle "32b usługa padła sama, a uwagi nie ma"
+nowy; uruchom "DORAZNA=no STOP='Stopping demo.service'; $usluga32" >/dev/null
+w_pods '^uwaga\tZdrowie\t.*demo\.service' && ok "32c usługa z pliku jednostki daje uwagę" || zle "32c usługa z pliku bez uwagi"
 
 rm -rf "$S"/t.*; exit $wynik
