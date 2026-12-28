@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.13
+Version:        0.4.14
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Mon Dec 28 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.14-1
+- Time spent waiting for an answer to dnf is reported separately, with a notification after a minute
+- Step 4: no warning about stopped systemd-run services and pasta writing to a redirected log
+
 * Sat Dec 26 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.13-1
 - Step 4: report when the system ran out of memory and what the kernel killed
 - Step 4: skip known container SELinux denials and temporary scripts, count Podman containers together in the journal
