@@ -341,14 +341,14 @@ aktualizuj_system() {
     elif [ "$OFFLINE" -eq 1 ]; then
         # --offline: dnf pobiera i zapisuje transakcję, a instaluje ją restart, bez podmiany
         # glibc, dbus i gnome-shell pod działającą sesją.
-        if sudo dnf upgrade --offline "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}"; then
+        if sudo_z_pytaniem dnf upgrade --offline "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}"; then
             SYSTEM_OPIS="dnf: $(t 'prepared offline, a reboot will install it (sudo dnf offline reboot)')"
         else
             blad "dnf upgrade --offline $(t '(error or refusal, details in /var/log/dnf5.log)')"
             SYSTEM_OPIS="$(t 'dnf offline not prepared')"
         fi
     else
-        sudo dnf upgrade "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}" ||
+        sudo_z_pytaniem dnf upgrade "${DNF_OPCJE[@]}" "${DNF_ZRODLO[@]}" "${TAK[@]}" ||
             blad "dnf upgrade $(t '(error or refusal, details in /var/log/dnf5.log)')"
     fi
     odmierz dnf "$start"

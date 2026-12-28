@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Czekanie dnf na odpowiedź w terminalu nie wchodzi do czasu kroku ani przebiegu, krok podaje je osobno, a po minucie przychodzi powiadomienie.
+
 ## 0.4.13 (26.12.2026)
 
 - Krok 4 pokazuje, kiedy systemowi zabrakło pamięci i które programy zabiło jądro; brak pamięci z ostatniej doby daje uwagę, a przekroczony limit kontenera albo jednostki zwykłą linię.

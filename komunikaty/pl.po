@@ -1059,6 +1059,12 @@ msgstr "z błędem"
 msgid "failed at %s and has not succeeded since"
 msgstr "padła o %s i od tamtej pory nie przeszła"
 
+msgid "waiting for an answer"
+msgstr "czekanie na odpowiedź"
+msgid "Sweep is waiting for an answer"
+msgstr "Sweep czeka na odpowiedź"
+msgid "%s asks a question in the terminal"
+msgstr "%s pyta w terminalu"
 msgid "the service is gone, enough to run:"
 msgstr "usługi już nie ma, wystarczy:"
 
