@@ -2,6 +2,10 @@
 
 ## Nieopublikowane
 
+- Długi wiersz podsumowania zawija się pod swoją kolumną, a nie na logo; w oknie węższym niż około 90 znaków logo znika.
+- Logo nie ma jasnych kresek między pełnymi polami przy ułamkowej skali ekranu.
+- Linie nagłówków i panelu uwag kończą się w tej samej kolumnie, a panel oddziela od nagłówka pusty wiersz.
+
 ## 0.4.14 (28.12.2026)
 
 - Czekanie dnf na odpowiedź w terminalu nie wchodzi do czasu kroku ani przebiegu, krok podaje je osobno, a po minucie przychodzi powiadomienie.

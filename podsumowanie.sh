@@ -122,7 +122,7 @@ panel_uwag() {
         return 0
     fi
     tresc=$(t 'Needs attention')
-    printf '%s━━ %s%s%s %s %s ━━%s\n' "$ZOLTY" "$GRUBO" "$tresc" "$ZOLTY" "$(powtorz ━ $((SZEROKOSC - 10 - ${#tresc} - ${#ile})))" "$ile" "$ZWYKLY"
+    printf '%s━━ %s%s%s %s %s ━━%s\n' "$ZOLTY" "$GRUBO" "$tresc" "$ZOLTY" "$(powtorz ━ $((SZEROKOSC - 8 - ${#tresc} - ${#ile})))" "$ile" "$ZWYKLY"
     printf '%s\n' "$wiersze"
     printf '%s%s%s\n' "$ZOLTY" "$(powtorz ━ "$SZEROKOSC")" "$ZWYKLY"
 }
@@ -142,8 +142,9 @@ podsumowanie_fastfetch() {
     local konfig
     konfig=$(mktemp -t sweep-fastfetch.XXXXXX.jsonc)
     WYNIKI="$(posortowane_wyniki)" MASZYNA="$(obraz_maszyny)" KATALOG_LOGO="${BASH_SOURCE[0]%/*}" \
+        KOLUMNY=$(tput cols 2>/dev/null || echo 80) \
         python3 -I - "$konfig" "$(naglowek_przebiegu)" <<'PY'
-import json, os, sys
+import json, os, re, sys, textwrap
 konfig, naglowek = sys.argv[1], sys.argv[2]
 wyniki = [l.split("\t")[:3] for l in os.environ["WYNIKI"].splitlines() if l.count("\t") >= 2]
 maszyna = [l.split("\t", 1) for l in os.environ["MASZYNA"].splitlines() if "\t" in l]
@@ -151,28 +152,50 @@ czysc = lambda s: s.replace("{", "(").replace("}", ")")
 # Kolumna ma 12 znaków, a dłuższa etykieta poszerza ją razem z kolumną obrazu maszyny.
 szer = max([12] + [len(e) + 1 for _, e, _ in wyniki])
 znaki = {"ok": ("32", "✓"), "uwaga": ("33", "!"), "blad": ("31", "✗"), "info": ("90", "·")}
-kreska = {"type": "custom", "format": "{#90}" + "─" * 52}
-moduly = ["title", kreska,
-          {"type": "custom", "format": "{#1;34}Sweep" + " " * 2 + "{#}" + czysc(naglowek)}]
+# Logo Sweep (ikona Monolit) w znakach ósemkowych: strzałka kolorem tekstu terminala, ptaszek niebieski.
+# Generator: narzedzia/logo-gen.py z warstwami narzedzia/logo-*.svg. Bez pliku wbudowane logo Fedory.
+logo = os.path.join(os.environ["KATALOG_LOGO"], "sweep-logo.txt")
+zrodlo, wiersze_logo, szer_logo = {"type": "builtin", "source": "Fedora"}, 18, 38
+if os.path.exists(logo):
+    linie = re.sub(r"\x1b\[\d*m", "", open(logo, encoding="utf-8").read()).splitlines()
+    zrodlo, wiersze_logo, szer_logo = {"type": "file-raw", "source": logo}, len(linie), max(map(len, linie))
+LEWY, PRAWY = 2, 4
+# fastfetch nie zawija: 29.12.2026 wiersz dłuższy niż okno wszedł na logo. Treść zawija się więc tutaj,
+# pod swoją kolumną, a gdy obok logo zostaje na nią mniej niż 40 znaków, logo znika.
+kolumny = int(os.environ["KOLUMNY"])
+miejsce = kolumny - LEWY - szer_logo - PRAWY - (szer + 2)
+if miejsce < 40:
+    zrodlo, miejsce = {"type": "none"}, max(20, kolumny - (szer + 2))
+miejsce = min(miejsce, 90)
+moduly, najdluzszy = [], 0
+
+
+def wiersz(poczatek, kolor, tekst):
+    """Dodaje wiersz siatki; za długą treść dzieli najpierw na częściach po średniku."""
+    global najdluzszy
+    czesci = [tekst] if len(tekst) <= miejsce else tekst.split("; ")
+    for linia in [l for c in czesci for l in textwrap.wrap(c, miejsce, break_on_hyphens=False)] or [""]:
+        moduly.append({"type": "custom", "format": poczatek + czysc(linia) + "{#}"})
+        poczatek = " " * (szer + 2) + kolor
+        najdluzszy = max(najdluzszy, szer + 2 + len(linia))
+
+
+wiersz("{#1;34}" + "  Sweep".ljust(szer + 2) + "{#}", "", naglowek)
 for stan, etykieta, tekst in wyniki:
     kolor, znak = znaki.get(stan, znaki["info"])
     # Kolor tylko dla stanu: wiersze ✓ i · szare, uwagi i błędy zwykłym, jasnym tekstem.
     tlo = "{#90}" if stan in ("ok", "info") else ""
-    moduly.append({"type": "custom",
-                   "format": "{#" + kolor + "}" + znak + "{#} " + tlo + czysc(etykieta).ljust(szer) + czysc(tekst) + "{#}"})
-moduly.append(kreska)
+    wiersz("{#" + kolor + "}" + znak + "{#} " + tlo + czysc(etykieta).ljust(szer), tlo, tekst)
+ile_wynikow = len(moduly)
 for etykieta, tekst in maszyna:
-    moduly.append({"type": "custom", "format": "{#34}" + ("  " + etykieta).ljust(szer + 2) + "{#}" + czysc(tekst)})
-moduly += [kreska, {"type": "colors", "symbol": "circle", "paddingLeft": 0}]
+    wiersz("{#34}" + ("  " + etykieta).ljust(szer + 2) + "{#}", "", tekst)
+kreska = {"type": "custom", "format": "{#90}" + "─" * najdluzszy}
+moduly = ["title", kreska, *moduly[:ile_wynikow], kreska, *moduly[ile_wynikow:],
+          kreska, {"type": "colors", "symbol": "circle", "paddingLeft": 0}]
 wysokosc = len(moduly) + 1
-# Logo Sweep (ikona Monolit) w znakach ósemkowych: strzałka kolorem tekstu terminala, ptaszek niebieski.
-# Generator: narzedzia/logo-gen.py z warstwami narzedzia/logo-*.svg. Bez pliku wbudowane logo Fedory.
-logo = os.path.join(os.environ["KATALOG_LOGO"], "sweep-logo.txt")
-zrodlo = {"type": "file-raw", "source": logo} if os.path.exists(logo) else {"type": "builtin", "source": "Fedora"}
-# Wysokość logo z pliku, żeby wyśrodkować je względem kolumny wyników.
-wiersze_logo = sum(1 for _ in open(logo, encoding="utf-8")) if os.path.exists(logo) else 18
+# Logo wyśrodkowane względem kolumny wyników.
 json.dump({"logo": {**zrodlo,
-                    "padding": {"top": max(0, (wysokosc - wiersze_logo) // 2), "left": 2, "right": 4}},
+                    "padding": {"top": max(0, (wysokosc - wiersze_logo) // 2), "left": LEWY, "right": PRAWY}},
            "display": {"color": {"title": "blue"}},
            "modules": moduly}, open(konfig, "w"), ensure_ascii=False, indent=1)
 PY
@@ -336,10 +359,12 @@ okno_uwag() {
 pokaz_podsumowanie() {
     [ ${#BLEDY[@]} -gt 0 ] && wynik blad Błędy "$(tn ${#BLEDY[@]} '%d error, list in the panel above' '%d errors, list in the panel above' ${#BLEDY[@]})"
     { echo "$(t 'Run:') $(naglowek_przebiegu)"; wyniki_tekstem; [ ${#BLEDY[@]} -gt 0 ] && printf '   %s\n' "${BLEDY[@]}"; } >>"$LOG"
+    echo
     panel_uwag
     echo
     if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && command -v fastfetch >/dev/null; then
         podsumowanie_fastfetch
+        echo
     else
         echo "$(t 'Run:') $(naglowek_przebiegu)"
         wyniki_tekstem
