@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.15 (29.12.2026)
+
 - Długi wiersz podsumowania zawija się pod swoją kolumną, a nie na logo; w oknie węższym niż około 90 znaków logo znika.
 - Logo nie ma jasnych kresek między pełnymi polami przy ułamkowej skali ekranu.
 - Linie nagłówków i panelu uwag kończą się w tej samej kolumnie, a panel oddziela od nagłówka pusty wiersz.

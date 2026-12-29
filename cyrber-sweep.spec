@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.14
+Version:        0.4.15
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,10 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Tue Dec 29 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.15-1
+- Summary: long lines wrap under their own column instead of over the logo, no logo in narrow windows
+- Logo without light seams on fractionally scaled screens, header and panel lines of equal length
+
 * Mon Dec 28 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.14-1
 - Time spent waiting for an answer to dnf is reported separately, with a notification after a minute
 - Step 4: no warning about stopped systemd-run services and pasta writing to a redirected log
