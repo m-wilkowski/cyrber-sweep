@@ -146,4 +146,31 @@ grep -q -- '--extra-button Ignoruj ten rodzaj' "$T/zenity" && grep -qP '^Sieć\t
     && ! grep -q Restart "$T/config/cyrber-sweep/ignorowane" && grep -q -- '--info.*ignorowane' "$T/zenity" && [ ! -e "$T/terminal" ] \
     && ok "G14d okno: Ignoruj zapisuje wybrany rodzaj" || zle "G14d: $(cat "$T/zenity" "$T/config/cyrber-sweep/ignorowane" 2>&1)"
 
+# G16. Podsumowanie mieści się w oknie (29.12.2026: wiersz Nieużywane dłuższy niż okno zawinął się na logo).
+# siatka KOLUMNY: wiersze prawej kolumny w oknie tej szerokości, jako „kolumna początku|długość|tekst”.
+siatka() {
+    nowy; printf 'info\tNieużywane\t5 katalogów po programach, 1 program bez aktualizacji, 21 obrazów Podmana (krok 5); worktree: 92 w toku, 18 do sprawdzenia w kroku 5\nok\tSystem\tdnf: 3 pakiety\n' >"$T/pods"
+    uruchom 'tput() { echo '"$1"'; }; fastfetch() { command cp "$2" "$T/konfig"; }; obraz_maszyny() { printf "Dysk\t1 GB\n"; }; podsumowanie_fastfetch'
+    python3 -I - "$T/konfig" <<'PY'
+import json, re, sys
+k = json.load(open(sys.argv[1]))
+print("logo", k["logo"]["type"])
+for m in k["modules"]:
+    if isinstance(m, dict) and "format" in m:
+        w = re.sub(r"\{#[^}]*\}", "", m["format"])
+        print(len(w), w, sep="|")
+PY
+}
+najdluzszy() { grep '|' <<<"$1" | cut -d'|' -f1 | sort -n | tail -1; }
+out=$(siatka 134)
+grep -qx 'logo file-raw' <<<"$out" && [ "$(najdluzszy "$out")" -le $((134 - 37)) ] && ok "G16a wiersze mieszczą się obok logo" || zle "G16a: $out"
+grep -qP '^\d+\| {14}worktree: 92 w toku, 18 do sprawdzenia w kroku 5$' <<<"$out" && ok "G16b dalszy ciąg pod kolumną treści" || zle "G16b: $out"
+out=$(siatka 80)
+grep -qx 'logo none' <<<"$out" && [ "$(najdluzszy "$out")" -le 80 ] && ok "G16c wąskie okno: bez logo, nic się nie zawija" || zle "G16c: $out"
+
+# G17. Linie nagłówka, panelu uwag i jego dolna kreska kończą się w tej samej kolumnie.
+nowy; out=$(uruchom 'na_ekran() { cat; }; krok "Podsumowanie"; wynik uwaga Sieć "wolno"; panel_uwag')
+dlugosci=$(grep '━━' <<<"$out" | python3 -I -c 'import sys; print(*sorted({len(l.rstrip("\n")) for l in sys.stdin}))')
+[ "$dlugosci" = 78 ] && ok "G17 równe linie nagłówka i panelu" || zle "G17 długości linii: $dlugosci"
+
 rm -rf "$S"/t.*; exit $wynik

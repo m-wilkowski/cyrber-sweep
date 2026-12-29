@@ -77,7 +77,7 @@ krok() {
         postep="$(powtorz ● "$numer")$(powtorz ○ $((razem - numer)))  "
     fi
     teraz=$(date +%T)
-    linia=$(( SZEROKOSC - 4 - ${#nazwa} - ${#postep} - ${#teraz} - 2 ))
+    linia=$(( SZEROKOSC - 4 - ${#nazwa} - ${#postep} - ${#teraz} - 1 ))
     {
         printf '\n%s━━ %s%s%s %s %s%s%s%s\n' "$NIEBIESKI" "$GRUBO" "$nazwa" "$NIEBIESKI" "$(powtorz ━ "$linia")" \
             "$CYJAN" "$postep" "$SZARY$teraz" "$ZWYKLY"

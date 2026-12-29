@@ -71,6 +71,8 @@ for wy in range(wiersze):
             linia += "\x1b[34m" if teraz else "\x1b[39m"
             niebieski = teraz
         linia += znak
-    linie.append(linia + ("\x1b[39m" if niebieski else ""))
+    linia += "\x1b[39m" if niebieski else ""
+    # Pełne komórki maluje tło (odwrócone spacje): przy ułamkowej skali ekranu między znakami █ prześwitywały kreski.
+    linie.append(re.sub("█+", lambda m: "\x1b[7m" + " " * len(m[0]) + "\x1b[27m", linia))
 # Stała szerokość każdej linii (bez obcinania spacji): fastfetch wyrównuje tekst do najdłuższej.
 open(out, "w", encoding="utf-8").write("\n".join(linie) + "\n")
