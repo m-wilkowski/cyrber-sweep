@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Uwaga o usługach na starych bibliotekach przy długiej liście podaje dwie nazwy i liczbę pozostałych; pełna lista zostaje w kroku 4.
+
 ## 0.4.15 (29.12.2026)
 
 - Długi wiersz podsumowania zawija się pod swoją kolumną, a nie na logo; w oknie węższym niż około 90 znaków logo znika.
