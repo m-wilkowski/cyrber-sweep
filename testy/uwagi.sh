@@ -209,6 +209,9 @@ sprawdz "U31a usługa na starej bibliotece: Napraw ją restartuje" '^uwaga\tRest
 [ "$(grep -c . "$T/pods")" = 1 ] && ok "U31b jeden wiersz Restart" || zle "U31b: $(cat "$T/pods")"
 stare gdm.service "There are some services that should not be restarted:" "  dbus-broker.service"
 sprawdz "U31c same gdm i usługi tylko reboot: bez uwagi" '^ok\tRestart\t'
+# U31f. Długa lista (30.12.2026: 34 usługi, sześć wierszy podsumowania) to dwie nazwy i liczba; Napraw obejmuje wszystkie.
+stare a.service b.service c.service d.service e.service
+sprawdz "U31f długa lista usług skrócona, polecenie pełne" '^uwaga\tRestart\tusługi na starych bibliotekach: a, b i 3 inne\t\tsudo systemctl try-restart a\.service b\.service c\.service d\.service e\.service$'
 for p in "sudo systemctl try-restart cups.service" "sudo systemctl try-restart cups.service sshd.service"; do
     uruchom "dozwolona_naprawa '$p'" && ok "U31d dozwolone: $p" || zle "U31d odrzucone: $p"; done
 for p in "sudo systemctl try-restart cups.service; rm -rf ~" "sudo systemctl try-restart" "sudo systemctl try-restart \$(id).service"; do

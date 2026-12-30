@@ -199,10 +199,13 @@ kontrola_restartu() {
     # Bez rebootu usługa na starej bibliotece zostaje taka do restartu (14.12.2026 cups.service po
     # libcupsfilters, a podsumowanie pisało „niepotrzebny”). gdm i usługi „tylko reboot” zostają poza poleceniem.
     grep -q 'should not be necessary' <<<"$restart" || return 0
-    local do_restartu
+    local do_restartu nazwy ile
     do_restartu=$(grep -vE ' |^gdm\.service$' <<<"$lista_uslug" | paste -sd' ')
     if [ -n "$do_restartu" ]; then
-        wynik uwaga Restart "$(t 'services on old libraries: %s' "${do_restartu// /, }")" "" "sudo systemctl try-restart $do_restartu"
+        nazwy=${do_restartu// /, } ile=$(wc -w <<<"$do_restartu")
+        # Pełna lista jest w kroku 4; 30.12.2026 34 nazwy zajęły sześć wierszy podsumowania.
+        [ "$ile" -gt 4 ] && nazwy="$(cut -d' ' -f1-2 <<<"$do_restartu" | sed 's/\.service//g; s/ /, /g') $(tn $((ile - 2)) 'and %d more' 'and %d more' $((ile - 2)))"
+        wynik uwaga Restart "$(t 'services on old libraries: %s' "$nazwy")" "" "sudo systemctl try-restart $do_restartu"
     else
         wynik ok Restart "$(t 'not needed')"
     fi
