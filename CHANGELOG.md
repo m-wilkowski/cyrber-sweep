@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+## 0.4.16 (30.12.2026)
+
 - Uwaga o usługach na starych bibliotekach przy długiej liście podaje dwie nazwy i liczbę pozostałych; pełna lista zostaje w kroku 4.
 
 ## 0.4.15 (29.12.2026)
