@@ -452,6 +452,8 @@ sprzatanie() {
     else
         pozycja "✓" "dnf autoremove" "$(t 'nothing unneeded')"
     fi
+    # Dalej sweep nie zmienia już pakietów, więc krok 4 zastanie gotowy wynik.
+    [ "${PLAN:-0}" -eq 1 ] || w_tle dnf-check problemy_dnf
     odmierz dnf "$t"; t=$EPOCHREALTIME
     usun_nieuzywane_flatpaki
     odmierz flatpak "$t"; t=$EPOCHREALTIME

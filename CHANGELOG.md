@@ -2,6 +2,8 @@
 
 ## Nieopublikowane
 
+- Po aktualizacji pakietów pełny przebieg trwa krócej: `dnf check` działa w tle już od kroku 3, a krok 4 czyta gotowy wynik.
+
 ## 0.4.16 (30.12.2026)
 
 - Uwaga o usługach na starych bibliotekach przy długiej liście podaje dwie nazwy i liczbę pozostałych; pełna lista zostaje w kroku 4.

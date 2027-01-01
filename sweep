@@ -207,7 +207,7 @@ zakoncz() {
     fi
     kill "$KEEP" 2>/dev/null
     rm -f "$PODSUMOWANIE"
-    [ -z "$KONTENERY_POMIAR" ] || rm -rf "$KONTENERY_POMIAR"
+    [ -z "$POMIARY" ] || rm -rf "$POMIARY"
     zakoncz_log
 }
 trap zakoncz EXIT
