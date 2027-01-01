@@ -1,5 +1,5 @@
 Name:           cyrber-sweep
-Version:        0.4.16
+Version:        0.4.17
 Release:        1%{?dist}
 Summary:        Fedora Workstation maintenance in one command
 
@@ -53,6 +53,9 @@ PREFIX=%{_prefix} DESTDIR=%{buildroot} ./install.sh
 %{_unitdir}/%{name}@.timer
 
 %changelog
+* Fri Jan 01 2027 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.17-1
+- dnf check runs in the background from step 3, step 4 reads the finished result
+
 * Wed Dec 30 2026 m-wilkowski <86675144+m-wilkowski@users.noreply.github.com> - 0.4.16-1
 - Summary: a long list of services on old libraries is cut to two names and a count, step 4 keeps the full list
 
