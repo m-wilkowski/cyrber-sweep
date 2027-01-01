@@ -122,7 +122,7 @@ grep -q '↓' <<<"$out" && zle "W21b stary pomiar w obrazie maszyny: $out" || ok
 #      zamiast 1 min 25 s i z logu nie dało się odczytać, która część). Atrapa rozmiaru śpi 2 × 0,3 s.
 nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { sleep 0.3; echo 0; }
     ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
-    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    w_tle() { :; }; czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
     czysc_worktree() { :; }; czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
     sprzatanie')
 grep -qE '^-- Czas kroku: .*rozmiary 0,[6-9] s' "$T/log" && grep -qE '^-- Czas kroku: .*higiena [0-9]+,[0-9] s.*docker [0-9]+,[0-9] s' "$T/log" && ok "W22 czasy części kroku 3 w logu" || zle "W22: $(grep 'Czas kroku' "$T/log") | $out"
@@ -130,7 +130,7 @@ grep -qE '^-- Czas kroku: .*rozmiary 0,[6-9] s' "$T/log" && grep -qE '^-- Czas k
 #       sprawdzanie ponad 80 worktree. Atrapa czysc_worktree śpi 0,5 s.
 nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { echo 0; }
     ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
-    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    w_tle() { :; }; czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
     czysc_worktree() { sleep 0.5; }; czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
     sprzatanie')
 grep -qE '^-- Czas kroku: .*stare wersje 0,[0-4] s, worktree 0,[5-9] s' "$T/log" && ok "W22b czas worktree osobno" || zle "W22b: $(grep 'Czas kroku' "$T/log") | $out"
@@ -140,7 +140,7 @@ grep -qE '^-- Czas kroku: .*stare wersje 0,[0-4] s, worktree 0,[5-9] s' "$T/log"
 nowy; mkdir -p "$T/dom" "$T/wt-stary"; head -c 3000000 /dev/zero >"$T/wt-stary/plik"
 out=$(HOME=$T/dom uruchom 'wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { echo 0; }
     ostatnia_transakcja_dnf() { echo 1; }; sudo() { :; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
-    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    w_tle() { :; }; czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
     czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
     lista_worktree() { echo "$T/wt-stary"; }; stan_worktree() { WT_STAN=zbedny WT_OPIS="!413 merged" WT_REPO=$T WT_GALAZ=""; }; git() { :; }
     do_logu sprzatanie')
@@ -214,5 +214,22 @@ out=$(uruchom 'podman() { echo x >>"$T/podman"; sleep 1; echo "Images|1.5GB|0B (
     zmierz_kontenery podman; echo "PO=$(( (${EPOCHREALTIME//[.,]/} - '"$od"') / 1000 ))"; sleep 0.3; [ -s "$T/podman" ] && echo W_TLE; docker() { :; }; systemctl() { return 1; }; do_logu raport_kontenerow')
 [ "$(sed -n 's/^PO=//p' <<<"$out")" -lt 900 ] && grep -q W_TLE <<<"$out" && grep -q 'podman: obrazy 1,5 GB' <<<"$out" && [ "$(wc -l <"$T/podman")" = 1 ] &&
     ok "W40 rozmiary kontenerów w tle" || zle "W40: $out"
+
+# W41. dnf check liczy się w tle od końca dnf autoremove, a krok 4 czyta gotowy wynik, także z problemem
+#      (01.01.2027: 39,5 s czekania w kroku 4). Plan go nie uruchamia, bo zapisałby znacznik.
+krok3_i_4='wolne_miejsce() { echo 0; }; rozmiar_sprzatanych() { echo 0; }; sudo() { :; }
+    ostatnia_transakcja_dnf() { echo 1; }; sudo_z_pytaniem() { echo autoremove >>"$T/kolejnosc"; }; usun_nieuzywane_flatpaki() { :; }; migawka_post() { :; }; cicho() { :; }
+    czysc_npx() { :; }; wtyczki() { :; }; czysc_pythony_uv() { :; }; czysc_kopie_sweep() { :; }; czysc_klucze_i_repo() { :; }
+    czysc_worktree() { sleep 1.5; }; czysc_pozostalosci() { HIGIENA_KWARANTANNA=0 HIGIENA_BAJTY=0; }; czysc_docker() { DOCKER_ZWOLNIONE=0; }
+    dnf() { case "$*" in *check*) echo start >>"$T/kolejnosc"; sleep 0.3; echo "$WYNIK_DNF"; echo koniec >>"$T/kolejnosc" ;; esac; }
+    sprzatanie; echo krok4 >>"$T/kolejnosc"; [ "${PLAN:-0}" = 1 ] || kontrola_zaleznosci; rm -rf "${POMIARY:-}"'
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom WYNIK_DNF="" uruchom "$krok3_i_4")
+[ "$(paste -sd' ' "$T/kolejnosc")" = "autoremove start koniec krok4" ] && grep -q 'dnf: zależności kompletne' <<<"$out" &&
+    ok "W41a dnf check w tle po autoremove" || zle "W41a: $(paste -sd' ' "$T/kolejnosc")"
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom WYNIK_DNF="pakiet-1.0 has missing requires of libbrak.so" uruchom "$krok3_i_4")
+[ "$(paste -sd' ' "$T/kolejnosc")" = "autoremove start koniec krok4" ] && grep -q 'libbrak.so' <<<"$out" && [ ! -e "$T/dnf-check.ok" ] &&
+    ok "W41b problem z tła w raporcie" || zle "W41b: $(paste -sd' ' "$T/kolejnosc") | $(grep libbrak <<<"$out")"
+nowy; mkdir -p "$T/dom"; out=$(HOME=$T/dom WYNIK_DNF="" PLAN=1 uruchom "$krok3_i_4"); sleep 0.5
+! grep -q start "$T/kolejnosc" && ok "W41c plan bez dnf check" || zle "W41c: $(paste -sd' ' "$T/kolejnosc")"
 
 rm -rf "$S"/t.*; exit $wynik

@@ -18,25 +18,27 @@ zglos_uwagi() {
     done
 }
 
-# zmierz_kontenery NARZĘDZIE: liczy rozmiary w tle (podman system df mierzy każdy wolumen, 26.12.2026 z dockerem
-# 103 s), a raport_kontenerow czeka na gotowy plik. Zamknięte wyjście i deskryptor blokady: do_logu czeka
-# na koniec wyjścia, a blokada ma zniknąć razem z przebiegiem.
-KONTENERY_POMIAR=""
-rozmiary_kontenerow() { jako_wlasciciel "$1" system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null; }
-zmierz_kontenery() {
-    command -v "$1" >/dev/null || return 0
-    [ -n "$KONTENERY_POMIAR" ] || KONTENERY_POMIAR=$(mktemp -d -t sweep-kontenery.XXXXXX)
-    [ ! -e "$KONTENERY_POMIAR/$1.czesc" ] || return 0
-    : >"$KONTENERY_POMIAR/$1.czesc"
+# w_tle NAZWA POLECENIE...: liczy wynik w tle, a z_tla z tymi samymi argumentami czeka na gotowy plik
+# (podman system df mierzy każdy wolumen, 26.12.2026 z dockerem 103 s, dnf check 01.01.2027 25 s).
+# Zamknięte wyjście i deskryptor blokady: do_logu czeka na koniec wyjścia, a blokada ma zniknąć razem z przebiegiem.
+POMIARY=""
+w_tle() {
+    local nazwa=$1; shift
+    [ -n "$POMIARY" ] || POMIARY=$(mktemp -d -t sweep-pomiary.XXXXXX)
+    [ ! -e "$POMIARY/$nazwa.czesc" ] || return 0
+    : >"$POMIARY/$nazwa.czesc"
     # Podpowłoka, bo do_logu potrzebuje niezmienionego $!.
-    ( { rozmiary_kontenerow "$1" >"$KONTENERY_POMIAR/$1.czesc"; : >"$KONTENERY_POMIAR/$1.gotowe"; } & ) >/dev/null 2>&1 9<&-
+    ( { "$@" >"$POMIARY/$nazwa.czesc"; : >"$POMIARY/$nazwa.gotowe"; } & ) >/dev/null 2>&1 9<&-
 }
-# zmierzone_kontenery NARZĘDZIE: wynik z tła, a bez niego pomiar na miejscu.
-zmierzone_kontenery() {
-    [ -n "$KONTENERY_POMIAR" ] && [ -e "$KONTENERY_POMIAR/$1.czesc" ] || { rozmiary_kontenerow "$1"; return; }
-    until [ -e "$KONTENERY_POMIAR/$1.gotowe" ]; do sleep 0.2; done
-    cat "$KONTENERY_POMIAR/$1.czesc"
+# Bez wcześniejszego w_tle liczy na miejscu.
+z_tla() {
+    local nazwa=$1; shift
+    [ -n "$POMIARY" ] && [ -e "$POMIARY/$nazwa.czesc" ] || { "$@"; return; }
+    until [ -e "$POMIARY/$nazwa.gotowe" ]; do sleep 0.2; done
+    cat "$POMIARY/$nazwa.czesc"
 }
+rozmiary_kontenerow() { jako_wlasciciel "$1" system df --format '{{.Type}}|{{.Size}}|{{.Reclaimable}}' 2>/dev/null; }
+zmierz_kontenery() { command -v "$1" >/dev/null || return 0; w_tle "$1" rozmiary_kontenerow "$1"; }
 
 # Tylko raport: Docker i Podman trzymają obrazy projektów, więc nic tu nie kasujemy.
 raport_kontenerow() {
@@ -51,7 +53,7 @@ raport_kontenerow() {
         fi
         # Jedna linia po polsku zamiast „Images: 1.489GB, do odzyskania 499.3MB (34%)”.
         # Pod pkexec podman bez jako_wlasciciel liczył magazyn roota („obrazy 0 B”, 28.11.2026).
-        zmierzone_kontenery "$narzedzie" | awk -F'|' -v n="$narzedzie" \
+        z_tla "$narzedzie" rozmiary_kontenerow "$narzedzie" | awk -F'|' -v n="$narzedzie" \
             -v przecinek="$PRZECINEK" -v obrazy="$(t images)" -v kontenery="$(t containers)" -v wolumeny="$(t volumes)" \
             -v cache="$(t 'build cache')" -v odzysk="$(t reclaimable)" '
             function pl(s) { sub(/ *\(.*/, "", s); gsub(/\./, przecinek, s); sub(/[kKMGT]?B$/, " &", s); return s }
@@ -699,6 +701,16 @@ kontrola_zdrowia() {
 # Krok 4 w całości. Działa w potoku z tee, więc wynik do podsumowania idzie przez plik.
 # --- Zależności ------------------------------------------------------------------------------
 
+# dnf check trwa ok. 20 s (17.11.2026: 19 z 20 s całej sekcji), a wynik zależy tylko od bazy
+# pakietów. Po czystym sprawdzeniu zapamiętujemy jej czas modyfikacji i pomijamy do zmiany.
+problemy_dnf() {
+    local znacznik="$KATALOG_LOGOW/dnf-check.ok" baza problemy
+    baza=$(stat -c %Y /usr/lib/sysimage/rpm/rpmdb.sqlite 2>/dev/null)
+    [ -z "$baza" ] || [ "$(cat "$znacznik" 2>/dev/null)" != "$baza" ] || return 0
+    problemy=$(LC_ALL=C dnf -C check 2>&1 | grep -vE "$SZUM_DNF" | grep .)
+    if [ -n "$problemy" ]; then echo "$problemy"; elif [ -n "$baza" ]; then echo "$baza" | do_pliku_wlasciciela "$znacznik"; fi
+}
+
 # Spójność wszystkich źródeł programów naraz. Każde ma własny sposób na zepsute zależności:
 # dnf (brakujące i zduplikowane pakiety), pip --user (wersje sprzeczne z systemowymi, 17.11.2026
 # python-dateutil 4.0 kontra botocore z RPM), npm globalne, binarki w ~ bez bibliotek (ldd) i martwe
@@ -706,16 +718,7 @@ kontrola_zdrowia() {
 kontrola_zaleznosci() {
     echo "-- $(t 'Package and library consistency:')"
     local problemy=0 wynik_dnf wynik_pip wynik_npm f brak
-    # dnf check trwa ok. 20 s (17.11.2026: 19 z 20 s całej sekcji), a wynik zależy tylko od bazy
-    # pakietów. Po czystym sprawdzeniu zapamiętujemy jej czas modyfikacji i pomijamy do zmiany.
-    local znacznik="$KATALOG_LOGOW/dnf-check.ok" baza
-    baza=$(stat -c %Y /usr/lib/sysimage/rpm/rpmdb.sqlite 2>/dev/null)
-    if [ -n "$baza" ] && [ "$(cat "$znacznik" 2>/dev/null)" = "$baza" ]; then
-        wynik_dnf=""
-    else
-        wynik_dnf=$(LC_ALL=C dnf -C check 2>&1 | grep -vE "$SZUM_DNF" | grep .)
-        [ -z "$wynik_dnf" ] && [ -n "$baza" ] && echo "$baza" | do_pliku_wlasciciela "$znacznik"
-    fi
+    wynik_dnf=$(z_tla dnf-check problemy_dnf)
     if [ -n "$wynik_dnf" ]; then
         problemy=$((problemy + 1))
         echo "   $ZN_UWAGA dnf check $(t 'reports problems:')"; head -5 <<<"$wynik_dnf" | sed 's/^/      /'
